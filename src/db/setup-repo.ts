@@ -18,6 +18,7 @@ export interface SetupTask {
   estimatedMinutes: number;
   remainingMinutes: number;
   done: boolean;
+  isEstimate: boolean;
 }
 
 export interface SetupGoal {
@@ -110,6 +111,7 @@ export async function loadSetup(db: Db, userId: string): Promise<SetupData> {
           estimatedMinutes: t.estimatedMinutes,
           remainingMinutes: t.remainingMinutes,
           done: t.status === "done",
+          isEstimate: t.isEstimate,
         })),
     })),
     blocks: blockRows.map((b) => ({
@@ -251,6 +253,7 @@ export async function saveTasks(
         remainingMinutes: remaining,
         position,
         status: (t.done ? "done" : "pending") as "done" | "pending",
+        isEstimate: t.isEstimate,
       };
       if (old) {
         await tx.update(tasks).set(values).where(eq(tasks.id, old.id));

@@ -15,6 +15,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { useFeedback } from "@/components/ui/feedback";
 import { webCopy } from "@/copy/web";
 import { addDaysToDateKey, toDateKey } from "@/lib/time";
+import { ImportBox } from "./import-box";
 import { newKey, type GoalDraft, type GoalStatus, type TaskDraft } from "./model";
 import type { StepProps } from "./setup-app";
 
@@ -113,6 +114,7 @@ export function GoalsStep({
     return (
       <TaskList
         goal={opened}
+        defaultMinutes={state.profile.session}
         colorIndex={Math.max(0, active.indexOf(opened))}
         onChange={(tasks) => update(opened.key, { tasks })}
         onBack={() => setOpenGoal(null)}
@@ -371,11 +373,13 @@ const tt = webCopy.tasks;
 
 function TaskList({
   goal,
+  defaultMinutes,
   colorIndex,
   onChange,
   onBack,
 }: {
   goal: GoalDraft;
+  defaultMinutes: number;
   colorIndex: number;
   onChange: (tasks: TaskDraft[]) => void;
   onBack: () => void;
@@ -406,6 +410,7 @@ function TaskList({
         minutes: clampMinutes(String(draftMinutes)),
         done: false,
         remaining: null,
+        isEstimate: false,
       },
     ]);
     setDraft("");
@@ -450,7 +455,10 @@ function TaskList({
                 value={x.title}
                 onChange={(v) => patch(i, { title: v })}
               />
-              {i === nextIdx && <span className="badge">{tt.next}</span>}
+              <span>
+                {i === nextIdx && <span className="badge">{tt.next}</span>}
+                {x.isEstimate && <span className="est">{tt.estimate}</span>}
+              </span>
             </div>
             <label className="mm">
               <input
@@ -461,7 +469,10 @@ function TaskList({
                 step={5}
                 aria-label={tt.mins}
                 value={x.minutes || ""}
-                onChange={(e) => patch(i, { minutes: Math.round(Number(e.target.value)) || 0 })}
+                onChange={(e) =>
+                  // The user now owns this number: drop the "ước tính" label.
+                  patch(i, { minutes: Math.round(Number(e.target.value)) || 0, isEstimate: false })
+                }
                 onBlur={(e) => patch(i, { minutes: clampMinutes(e.target.value) })}
               />
               <em>{tt.minutes}</em>
@@ -527,9 +538,22 @@ function TaskList({
           {tt.add}
         </button>
       </div>
-      <p className="hint" style={{ marginTop: 10 }}>
-        {tt.pasteLater}
-      </p>
+      <ImportBox
+        defaultMinutes={defaultMinutes}
+        doneCount={doneCount}
+        onApply={(parsed, mode) => {
+          const added: TaskDraft[] = parsed.map((p) => ({
+            key: newKey(),
+            id: null,
+            title: p.title,
+            minutes: p.minutes,
+            done: p.done,
+            remaining: null,
+            isEstimate: false,
+          }));
+          onChange(mode === "append" ? [...tasks, ...added] : added);
+        }}
+      />
 
       <div className="nav">
         <span />

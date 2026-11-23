@@ -53,6 +53,8 @@ export const TaskSchema = z.object({
   title: text(300).min(1, "title"),
   estimatedMinutes: z.number().int().min(5).max(600),
   done: z.boolean(),
+  /** Minutes estimated by AI and not yet edited by the user (shown as "ước tính"). */
+  isEstimate: z.boolean().default(false),
 });
 export const TasksSchema = z.object({
   goalId: z.string().uuid(),

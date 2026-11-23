@@ -22,8 +22,22 @@ const data: SetupData = {
       priority: 1,
       createdAt: "2026-11-20T00:00:00.000Z",
       tasks: [
-        { id: "t1", title: "Viết Task 2", estimatedMinutes: 90, remainingMinutes: 90, done: false },
-        { id: "t2", title: "Nghe", estimatedMinutes: 50, remainingMinutes: 0, done: true },
+        {
+          id: "t1",
+          title: "Viết Task 2",
+          estimatedMinutes: 90,
+          remainingMinutes: 90,
+          done: false,
+          isEstimate: false,
+        },
+        {
+          id: "t2",
+          title: "Nghe",
+          estimatedMinutes: 50,
+          remainingMinutes: 0,
+          done: true,
+          isEstimate: false,
+        },
       ],
     },
     {
@@ -35,7 +49,14 @@ const data: SetupData = {
       priority: null,
       createdAt: "2026-11-20T00:00:00.000Z",
       tasks: [
-        { id: "t3", title: "Hợp âm", estimatedMinutes: 30, remainingMinutes: 30, done: false },
+        {
+          id: "t3",
+          title: "Hợp âm",
+          estimatedMinutes: 30,
+          remainingMinutes: 30,
+          done: false,
+          isEstimate: false,
+        },
       ],
     },
   ],
@@ -86,13 +107,37 @@ describe("setup model", () => {
 
   it("treats an edited estimate like the server will", () => {
     expect(
-      draftRemaining({ key: "k", id: "x", title: "a", minutes: 60, done: false, remaining: 40 }),
+      draftRemaining({
+        key: "k",
+        id: "x",
+        title: "a",
+        minutes: 60,
+        done: false,
+        remaining: 40,
+        isEstimate: false,
+      }),
     ).toBe(40);
     expect(
-      draftRemaining({ key: "k", id: null, title: "a", minutes: 60, done: false, remaining: null }),
+      draftRemaining({
+        key: "k",
+        id: null,
+        title: "a",
+        minutes: 60,
+        done: false,
+        remaining: null,
+        isEstimate: false,
+      }),
     ).toBe(60);
     expect(
-      draftRemaining({ key: "k", id: "x", title: "a", minutes: 60, done: true, remaining: 60 }),
+      draftRemaining({
+        key: "k",
+        id: "x",
+        title: "a",
+        minutes: 60,
+        done: true,
+        remaining: 60,
+        isEstimate: false,
+      }),
     ).toBe(0);
   });
 

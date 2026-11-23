@@ -119,6 +119,7 @@ function SetupInner({
               title: x.title,
               estimatedMinutes: x.minutes,
               done: x.done,
+              isEstimate: x.isEstimate,
             })),
           ]),
         ),

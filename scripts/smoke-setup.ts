@@ -142,12 +142,33 @@ async function main() {
     );
 
     const t1 = await saveTasks(db, u.id, g.a!, [
-      { id: null, key: "x", title: "Writing", estimatedMinutes: 60, done: false },
-      { id: null, key: "y", title: "Listening", estimatedMinutes: 50, done: true },
+      {
+        id: null,
+        key: "x",
+        title: "Writing",
+        estimatedMinutes: 60,
+        done: false,
+        isEstimate: false,
+      },
+      {
+        id: null,
+        key: "y",
+        title: "Listening",
+        estimatedMinutes: 50,
+        done: true,
+        isEstimate: false,
+      },
     ]);
     await db.update(tasks).set({ remainingMinutes: 40 }).where(eq(tasks.id, t1.x!)); // 20 minutes done
     await saveTasks(db, u.id, g.a!, [
-      { id: t1.x!, key: "x", title: "Writing Task 2", estimatedMinutes: 90, done: false },
+      {
+        id: t1.x!,
+        key: "x",
+        title: "Writing Task 2",
+        estimatedMinutes: 90,
+        done: false,
+        isEstimate: false,
+      },
     ]);
     setup = await loadSetup(db, u.id);
     const ielts = setup.goals.find((x) => x.title === "IELTS")!;

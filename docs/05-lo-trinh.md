@@ -91,6 +91,7 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 ## 6. Giai đoạn 3: Đưa lộ trình vào: dán danh sách hoặc nhờ AI (Tuần 6)
 
 > Từ 2026-11-23: lộ trình là dữ liệu của người dùng, AI chỉ là một cách để tạo nhanh. Ưu tiên dán danh sách trước, AI sau.
+> Kế hoạch thực thi chi tiết: [giaidoan3.md](giaidoan3.md) (chờ duyệt, 2026-11-23). Việc "chốt nhà cung cấp" bên dưới đã xong ở giai đoạn 2 (hỗ trợ cả 3 kiểu).
 
 **Việc cần làm**
 - [ ] **Dán danh sách việc** (mỗi dòng một việc, có thể kèm số phút, ví dụ "Viết bài Task 2 - 60p"). Xem trước rồi chọn: Thêm vào cuối, Thay thế, Hủy (theo giao diện trong `02-style-ui-ux.md`).

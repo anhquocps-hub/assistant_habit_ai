@@ -20,7 +20,20 @@
 | Bảo mật DB | RLS bật trên mọi bảng, chưa có policy. Trình duyệt không đọc DB trực tiếp | 23/11 RLS |
 | Giao diện | Icon Lucide, ô giờ 24h tự làm, popup và toast tự làm. Thẻ mục tiêu bo 8px | 23/11 Sửa UI 1 |
 | Git | Dự án cá nhân, đẩy thẳng lên `main` | 23/11 Git |
+| Lộ trình bằng AI | Lên việc chi tiết 2 tuần, giờ rảnh chia 50/30/20 theo ưu tiên, không giới hạn số lần, tạo tiếp dựa trên việc đã có (`roadmap.v2`) | 23/11 Giai đoạn 3 |
 | Môi trường | Chỉ có production. Staging (bot, DB, Vercel riêng) để giai đoạn 5 | 23/11 Staging |
+
+## 2026-11-23 · Giai đoạn 3: dán danh sách và tạo lộ trình bằng AI
+
+**Lựa chọn:**
+- Làm **dán danh sách** trước, AI sau. Dòng không có số phút thì dùng độ dài phiên, sửa được trong khung dán.
+- Giờ rảnh mỗi tuần gửi cho AI được **tính từ lịch thật**, rồi chia cho các mục tiêu theo ưu tiên **50/30/20**. Có 2 mục tiêu thì giữ tỉ lệ 5:3, có 1 mục tiêu thì 100%.
+- **Không giới hạn số lần tạo**, vì key và tiền là của người dùng. Chỉ khóa nút khi đang tạo.
+- AI lên việc chi tiết cho **2 tuần**. Hết việc thì người dùng bấm tạo tiếp.
+- **Tạo tiếp**: prompt `roadmap.v2` nhận thêm tối đa 20 việc gần nhất để tạo phần tiếp theo, không làm lại từ đầu.
+- Kết quả AI luôn là **bản đề xuất**: chưa lưu gì cho đến khi người dùng chọn Thêm hoặc Thay thế. Việc nhận từ AI có `is_estimate = true`.
+
+**Lý do:** lõi sản phẩm là nhắc việc. AI là đường tắt tùy chọn, người dùng luôn kiểm soát danh sách.
 
 ## 2026-11-23 · Đợt sửa UI 1
 

@@ -30,6 +30,8 @@ export interface TaskDraft {
   done: boolean;
   /** Minutes still to do as last saved; null for new tasks. */
   remaining: number | null;
+  /** AI-estimated minutes, not yet edited by the user. */
+  isEstimate: boolean;
 }
 
 export type GoalStatus = "active" | "waiting" | "paused" | "done";
@@ -101,6 +103,7 @@ export function fromSetupData(data: SetupData): SetupState {
         minutes: t.estimatedMinutes,
         done: t.done,
         remaining: t.remainingMinutes,
+        isEstimate: t.isEstimate,
       })),
     })),
     blocks: data.blocks.map((b) => ({ ...b, weekday: b.weekday as Weekday, key: newKey() })),

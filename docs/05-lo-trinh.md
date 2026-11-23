@@ -111,6 +111,8 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
 ## 7. Giai đoạn 4: Tin tối và chốt ngày (Tuần 7)
 
+> Kế hoạch thực thi chi tiết: [giaidoan4.md](giaidoan4.md) (chờ duyệt, 2026-11-23).
+
 **Việc cần làm**
 - [ ] Tin tối: tổng kết, hàng nút Xong, Hoãn, Bỏ cho từng việc, hàng nút thói quen.
 - [ ] Thói quen: tick ở tin tối; thói quen có giờ sau giờ tin tối chuyển sang hỏi ở tin sáng hôm sau.

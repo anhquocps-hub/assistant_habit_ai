@@ -2,6 +2,7 @@
 
 > Trạng thái: **ĐÃ LÀM XONG, chờ chủ dự án xem lại** (2026-11-23). Câu trả lời nằm ở cuối mục 8, nhật ký ở mục 10. Nguồn: [fix_ui.md](fix_ui.md) và 11 ảnh `docs/image*.png`.
 > Ước lượng: khoảng 12 đến 14 giờ. Làm xong sẽ ghi nhật ký vào [giaidoan2.md](giaidoan2.md) mục 9.
+> Ghi chú 2026-11-23: `fix_ui.md` và các ảnh `image*.png` đã được dọn khỏi `docs/` sau khi sửa xong. Bản cũ vẫn xem được trong lịch sử git (commit `399de1b`).
 
 ## 1. Tóm tắt
 

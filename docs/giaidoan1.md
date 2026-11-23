@@ -284,3 +284,6 @@ Trong `src/bot/`:
   - Dữ liệu cũ: tin ngày 23/11 tạo theo cách chia cũ. Chủ dự án tick việc 1 (50/60 phút), nên "Writing Task 2" còn dư 10 phút. Chủ dự án xác nhận đã làm trọn, nên đã đặt `remaining_minutes = 0`, `status = done` trực tiếp trên DB.
 - **Bỏ tick:** giữ tự do (chọn phương án a), xem `decisions.md`.
 - **Hệ quả:** mục tiêu IELTS đã hết việc (2/2 xong), nên bản xem trước 24/11 chỉ còn 1 việc (chương 3). Cần thêm việc cho IELTS.
+- **Nạp lại dữ liệu sát thực tế** (`seed-me.ts --reset`, xóa luôn kế hoạch thử ngày 23/11): IELTS 10 việc (trình độ 4.0, yếu Writing và Speaking, học trên aim4), đồ án 7 việc (từ chương 3 trở đi). Danh sách lấy từ lộ trình AI ở giai đoạn 0, chỉnh theo trình độ. Bắt đầu chạy thật 3 ngày từ **24/11**.
+  - Xem trước 24/11: 06:40 từ vựng (30 phút) · 11:40 phân tích bài mẫu (45 phút) · 12:35–14:15 chương 3 (90 phút, 2 phiên). Tổng 165 phút.
+  - Quan sát: tổng thời gian mỗi ngày phụ thuộc độ dài 3 việc được chọn. Việc ngắn thì ngày nhẹ. Theo dõi trong 3 ngày xem có cần quy tắc "còn nhiều thời gian thì xếp thêm" không.

@@ -1739,18 +1739,35 @@ details.blocklist summary svg {
   color: var(--good);
 }
 
-/* Habit row sits on the white card: give the minutes pill and the delete button the field colour,
-   and more room between "phút" and the button. */
+/* Each habit in its own container (like the goal card): field background, white controls inside. */
 .hab {
   column-gap: 12px;
+  row-gap: 10px;
+  background: var(--field);
+  border-radius: 20px;
+  padding: 14px 16px;
+  transition: transform 0.3s var(--spring);
+}
+.hab:hover {
+  transform: translateY(-2px);
+}
+.hab input[type="text"],
+.hab .time-input {
+  background: var(--surface);
 }
 .hab .mm {
-  background: var(--field);
+  background: var(--surface);
   min-height: 44px;
-  padding-right: 16px;
+  padding: 0 16px;
+}
+.hab .mm::before {
+  content: none; /* no clock icon */
+}
+.hab .mm input {
+  width: 40px;
 }
 .hab .icon-btn {
-  background: var(--field);
+  background: var(--surface);
   box-shadow: none;
 }
 .hab .icon-btn:hover {

@@ -1,9 +1,19 @@
 "use client";
-import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { IconButton } from "@/components/ui/IconButton";
 import { WEEKDAY_LONG, WEEKDAY_SHORT, completenessHintText, webCopy } from "@/copy/web";
-import { renderMorningMessage, type MorningMessageView } from "@/copy/morning-message";
+import {
+  HABITS_HEADING,
+  MORNING_HEADING,
+  celebration,
+  formatDayTitle,
+  habitLine,
+  itemDetails,
+  itemTimeRange,
+  type MorningMessageView,
+} from "@/copy/morning-message";
 import type { CompletenessHint } from "@/lib/completeness";
-import { parseCallback } from "@/lib/callback-data";
 import { addDaysToDateKey, type Weekday } from "@/lib/time";
 
 const t = webCopy.side;
@@ -11,15 +21,21 @@ const t = webCopy.side;
 export function SidePanel({
   meter,
   weekStart,
+  weekOffset,
+  setWeekOffset,
   viewDay,
   setViewDay,
   view,
+  colors,
 }: {
   meter: { pct: number; hint: CompletenessHint };
   weekStart: string;
+  weekOffset: number;
+  setWeekOffset: (n: number) => void;
   viewDay: Weekday;
   setViewDay: (d: Weekday) => void;
   view: MorningMessageView;
+  colors: Record<number, number>;
 }) {
   return (
     <aside className="side" aria-label="Xem trước tin nhắn">
@@ -43,7 +59,23 @@ export function SidePanel({
         </div>
       </div>
 
-      <div className="cap">{t.dayCap}</div>
+      <div className="weeknav">
+        <IconButton
+          icon={ChevronLeft}
+          label={t.prevWeek}
+          size="sm"
+          disabled={weekOffset <= 0}
+          onClick={() => setWeekOffset(weekOffset - 1)}
+        />
+        <span className="lbl">{t.weekLabel(weekOffset, weekStart)}</span>
+        <IconButton
+          icon={ChevronRight}
+          label={t.nextWeek}
+          size="sm"
+          disabled={weekOffset >= 8}
+          onClick={() => setWeekOffset(weekOffset + 1)}
+        />
+      </div>
       <div className="days" role="group" aria-label={t.dayCap}>
         {WEEKDAY_SHORT.map((d, k) => {
           const date = addDaysToDateKey(weekStart, k);
@@ -65,24 +97,31 @@ export function SidePanel({
       </div>
 
       {/* Remount on day change so ticks reset and bubbles pop in again. */}
-      <TelegramPreview key={view.dateKey} view={view} />
+      <TelegramPreview key={view.dateKey} view={view} colors={colors} />
       <p className="note">{t.note}</p>
     </aside>
   );
 }
 
-/** Uses the real renderMorningMessage, exactly what the bot sends (docs/02 §13). */
-function TelegramPreview({ view }: { view: MorningMessageView }) {
+/**
+ * Drawn as components (fix-ui-plan D) from the same view and text helpers as the bot message,
+ * with colour-coded number circles instead of ①②③ (which render badly on Windows).
+ */
+function TelegramPreview({
+  view,
+  colors,
+}: {
+  view: MorningMessageView;
+  colors: Record<number, number>;
+}) {
   const [done, setDone] = useState<Set<number>>(new Set());
-  const message = useMemo(
-    () =>
-      renderMorningMessage({
-        ...view,
-        items: view.items.map((i) => ({ ...i, done: done.has(i.slot) })),
-      }),
-    [view, done],
-  );
   const allDone = view.items.length > 0 && view.items.every((i) => done.has(i.slot));
+  const toggle = (slot: number) => {
+    const next = new Set(done);
+    if (next.has(slot)) next.delete(slot);
+    else next.add(slot);
+    setDone(next);
+  };
 
   return (
     <div className="phone">
@@ -98,32 +137,57 @@ function TelegramPreview({ view }: { view: MorningMessageView }) {
           <div className="msg">{t.empty}</div>
         ) : (
           <>
-            {/* The renderer escapes all user text; only <b>, <i>, <s> remain. */}
-            <div className="msg" dangerouslySetInnerHTML={{ __html: message.html }} />
-            {(message.buttons ?? []).map((row, r) => (
-              <div className="kb" key={r}>
-                {row.map((b) => {
-                  const cb = parseCallback(b.data);
-                  const pressed = cb ? done.has(cb.slot) : false;
-                  return (
-                    <button
-                      key={b.data}
-                      type="button"
-                      aria-pressed={pressed}
-                      onClick={() => {
-                        if (!cb) return;
-                        const next = new Set(done);
-                        if (cb.action === "done") next.add(cb.slot);
-                        else next.delete(cb.slot);
-                        setDone(next);
-                      }}
-                    >
-                      {b.label}
-                    </button>
-                  );
-                })}
+            <div className="msg tg-msg">
+              <div className="head">
+                {MORNING_HEADING} · {formatDayTitle(view.dateKey)}
               </div>
-            ))}
+              {view.items.map((item) => {
+                const isDone = done.has(item.slot);
+                return (
+                  <div key={item.slot} className={`tg-item${isDone ? " done" : ""}`}>
+                    <span className={`tg-n g${(colors[item.slot] ?? 0) + 1}`}>
+                      {isDone ? "✓" : item.slot}
+                    </span>
+                    <span>
+                      <span className="when">{itemTimeRange(item)}</span> ·{" "}
+                      <span className="ttl">{item.title}</span>
+                    </span>
+                    <span className="tg-sub">
+                      {item.goalTitle} · {item.reasonText}
+                    </span>
+                    {itemDetails(item).map((line) => (
+                      <span key={line} className="tg-sub">
+                        {line}
+                      </span>
+                    ))}
+                  </div>
+                );
+              })}
+              {view.habits.length > 0 && (
+                <div className="tg-foot">
+                  <b>{HABITS_HEADING}</b>
+                  {view.habits.map((h, i) => (
+                    <div key={i}>{habitLine(h)}</div>
+                  ))}
+                </div>
+              )}
+              {view.footer && <div className="tg-foot">{view.footer}</div>}
+              {allDone && <div className="tg-cheer">{celebration(view.items.length)}</div>}
+            </div>
+            {view.items.length > 0 && (
+              <div className="kb">
+                {view.items.map((item) => (
+                  <button
+                    key={item.slot}
+                    type="button"
+                    aria-pressed={done.has(item.slot)}
+                    onClick={() => toggle(item.slot)}
+                  >
+                    {done.has(item.slot) ? `✓ Việc ${item.slot}` : `Xong việc ${item.slot}`}
+                  </button>
+                ))}
+              </div>
+            )}
             {view.items.length > 0 && <p className="note">{t.preview}</p>}
           </>
         )}

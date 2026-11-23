@@ -21,10 +21,9 @@ import { generateLinkCode, linkCodeExpiry } from "@/lib/link-code";
 import {
   ApiKeySchema,
   BlocksSchema,
-  GoalsSchema,
-  HabitsSchema,
+  GoalsStepSchema,
+  HabitsStepSchema,
   ProfileSchema,
-  TasksSchema,
 } from "@/lib/setup-schemas";
 import { requireUser } from "@/server/session";
 import { createSupabaseServer } from "@/server/supabase";
@@ -61,33 +60,24 @@ export async function saveProfileAction(input: unknown): Promise<ActionResult> {
   }
 }
 
-export async function saveGoalsAction(
+/** Step 2 in ONE request: the goal list, then every goal's task list. */
+export async function saveGoalsStepAction(
   input: unknown,
-): Promise<ActionResult<Record<string, string>>> {
+): Promise<ActionResult<{ goalIds: Record<string, string>; taskIds: Record<string, string> }>> {
   const user = await requireUser();
-  const parsed = GoalsSchema.safeParse(input);
+  const parsed = GoalsStepSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   try {
-    return { ok: true, data: await saveGoals(getDb(), user.id, parsed.data) };
+    const db = getDb();
+    const goalIds = await saveGoals(db, user.id, parsed.data.goals);
+    const taskIds: Record<string, string> = {};
+    for (const [goalKey, tasks] of Object.entries(parsed.data.tasks)) {
+      const goalId = goalIds[goalKey];
+      if (goalId) Object.assign(taskIds, await saveTasks(db, user.id, goalId, tasks));
+    }
+    return { ok: true, data: { goalIds, taskIds } };
   } catch (error) {
-    logFailure("saveGoals", error);
-    return { ok: false, error: "server" };
-  }
-}
-
-export async function saveTasksAction(
-  input: unknown,
-): Promise<ActionResult<Record<string, string>>> {
-  const user = await requireUser();
-  const parsed = TasksSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error.issues);
-  try {
-    return {
-      ok: true,
-      data: await saveTasks(getDb(), user.id, parsed.data.goalId, parsed.data.tasks),
-    };
-  } catch (error) {
-    logFailure("saveTasks", error);
+    logFailure("saveGoalsStep", error);
     return { ok: false, error: "server" };
   }
 }
@@ -105,16 +95,19 @@ export async function saveBlocksAction(input: unknown): Promise<ActionResult> {
   }
 }
 
-export async function saveHabitsAction(
+/** Step 4 in ONE request: the profile (merging sleep/wake changes it) and the habits. */
+export async function saveHabitsStepAction(
   input: unknown,
 ): Promise<ActionResult<Record<string, string>>> {
   const user = await requireUser();
-  const parsed = HabitsSchema.safeParse(input);
+  const parsed = HabitsStepSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   try {
-    return { ok: true, data: await saveHabits(getDb(), user.id, parsed.data) };
+    const db = getDb();
+    await saveProfile(db, user.id, parsed.data.profile);
+    return { ok: true, data: await saveHabits(db, user.id, parsed.data.habits) };
   } catch (error) {
-    logFailure("saveHabits", error);
+    logFailure("saveHabitsStep", error);
     return { ok: false, error: "server" };
   }
 }

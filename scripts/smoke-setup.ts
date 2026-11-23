@@ -165,10 +165,33 @@ async function main() {
     }
     check(wrongGoal, "saveTasks: người khác không sửa được việc của mục tiêu này");
 
-    await saveBlocks(db, u.id, [{ weekday: 0, startMinute: 780, endMinute: 1020, title: "Học" }]);
     await saveBlocks(db, u.id, [
-      { weekday: 1, startMinute: 450, endMinute: 690, title: "Học" },
-      { weekday: 3, startMinute: 450, endMinute: 690, title: "Học" },
+      {
+        weekday: 0,
+        startMinute: 780,
+        endMinute: 1020,
+        title: "Học",
+        repeatWeeks: 1,
+        anchorDate: null,
+      },
+    ]);
+    await saveBlocks(db, u.id, [
+      {
+        weekday: 1,
+        startMinute: 450,
+        endMinute: 690,
+        title: "Học",
+        repeatWeeks: 1,
+        anchorDate: null,
+      },
+      {
+        weekday: 3,
+        startMinute: 450,
+        endMinute: 690,
+        title: "Học",
+        repeatWeeks: 1,
+        anchorDate: null,
+      },
     ]);
     check((await loadSetup(db, u.id)).blocks.length === 2, "saveBlocks: thay toàn bộ danh sách");
 

@@ -39,7 +39,16 @@ const data: SetupData = {
       ],
     },
   ],
-  blocks: [{ weekday: 1, startMinute: 450, endMinute: 690, title: "Học" }],
+  blocks: [
+    {
+      weekday: 1,
+      startMinute: 450,
+      endMinute: 690,
+      title: "Học",
+      repeatWeeks: 1,
+      anchorDate: null,
+    },
+  ],
   habits: [],
   telegram: { linked: false, code: null, codeExpiresAt: null },
   apiKey: null,

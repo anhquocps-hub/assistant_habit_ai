@@ -89,36 +89,55 @@ function renderNote(note: PlanNote, goalTitles: Record<string, string>): string 
   }
 }
 
+// Text pieces shared by the bot message below and the web preview (src/app/setup/side-panel.tsx),
+// so the two never drift apart (docs/02 §13).
+
+export const MORNING_HEADING = "3 việc quan trọng nhất";
+export const HABITS_HEADING = "Thói quen hôm nay";
+
+export function itemTimeRange(item: Pick<MorningItemView, "startMinute" | "spanMinutes">): string {
+  return `${formatHHmm(item.startMinute)}–${formatHHmm(item.startMinute + item.spanMinutes)}`;
+}
+
+/** Extra lines under an item: sessions and/or "rest tomorrow". */
+export function itemDetails(item: MorningItemView): string[] {
+  return [
+    item.sessions > 1
+      ? `${item.sessions} phiên, nghỉ ${SESSION_BREAK_MINUTES} phút giữa các phiên`
+      : "",
+    item.isPartial ? `hôm nay làm ${item.minutes} phút, phần còn lại để hôm sau` : "",
+  ].filter(Boolean);
+}
+
+export function habitLine(h: { title: string; minute: number | null }): string {
+  return h.minute == null ? h.title : `${formatHHmm(h.minute)} · ${h.title}`;
+}
+
+export function celebration(count: number): string {
+  return `Xong cả ${count} việc rồi. Hôm nay bạn làm tốt lắm.`;
+}
+
 export function renderMorningMessage(view: MorningMessageView): OutgoingMessage {
-  const lines: string[] = [`<b>3 việc quan trọng nhất · ${formatDayTitle(view.dateKey)}</b>`, ""];
+  const lines: string[] = [`<b>${MORNING_HEADING} · ${formatDayTitle(view.dateKey)}</b>`, ""];
 
   for (const item of view.items) {
-    const time = `${formatHHmm(item.startMinute)}–${formatHHmm(item.startMinute + item.spanMinutes)}`;
     const mark = item.done ? "✓" : NUMBER_MARKS[item.slot - 1];
     const title = item.done ? `<s>${esc(item.title)}</s>` : esc(item.title);
-    lines.push(`${mark} <b>${time}</b> · ${title}`);
+    lines.push(`${mark} <b>${itemTimeRange(item)}</b> · ${title}`);
     lines.push(`    <i>${esc(item.goalTitle)} · ${esc(item.reasonText)}</i>`);
-    const detail = [
-      item.sessions > 1
-        ? `${item.sessions} phiên, nghỉ ${SESSION_BREAK_MINUTES} phút giữa các phiên`
-        : "",
-      item.isPartial ? `hôm nay làm ${item.minutes} phút, phần còn lại để hôm sau` : "",
-    ].filter(Boolean);
+    const detail = itemDetails(item);
     if (detail.length > 0) lines.push(`    <i>${detail.join(" · ")}</i>`);
   }
 
   if (view.habits.length > 0) {
-    lines.push("", "<b>Thói quen hôm nay</b>");
-    for (const h of view.habits) {
-      lines.push(h.minute == null ? esc(h.title) : `${formatHHmm(h.minute)} · ${esc(h.title)}`);
-    }
+    lines.push("", `<b>${HABITS_HEADING}</b>`);
+    for (const h of view.habits) lines.push(esc(habitLine(h)));
   }
 
   if (view.footer) lines.push("", esc(view.footer));
 
   const allDone = view.items.length > 0 && view.items.every((i) => i.done);
-  if (allDone)
-    lines.push("", `<b>Xong cả ${view.items.length} việc rồi. Hôm nay bạn làm tốt lắm.</b>`);
+  if (allDone) lines.push("", `<b>${celebration(view.items.length)}</b>`);
 
   const buttons = view.items.map((i) => ({
     label: i.done ? `✓ Việc ${i.slot}` : `Xong việc ${i.slot}`,

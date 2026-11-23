@@ -14,6 +14,9 @@ export interface GridBlock {
   startMinute: number;
   endMinute: number;
   title: string;
+  /** 1 = every week, 2 or 3 = every 2 or 3 weeks from anchorDate's week. */
+  repeatWeeks: number;
+  anchorDate: string | null;
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -40,7 +43,14 @@ export function blockBox(startMinute: number, endMinute: number): { top: number;
 /** A new one-hour block where the user clicked or tapped. */
 export function newBlockAt(weekday: Weekday, minute: number, title: string): GridBlock {
   const start = clamp(snapMinute(minute), GRID_START, GRID_END - NEW_BLOCK_MINUTES);
-  return { weekday, startMinute: start, endMinute: start + NEW_BLOCK_MINUTES, title };
+  return {
+    weekday,
+    startMinute: start,
+    endMinute: start + NEW_BLOCK_MINUTES,
+    title,
+    repeatWeeks: 1,
+    anchorDate: null,
+  };
 }
 
 /** Dragging a block: keep its length, follow the pointer (minus where it was grabbed). */

@@ -1,4 +1,5 @@
 "use client";
+import { TimeInput } from "@/components/ui/TimeInput";
 import { webCopy } from "@/copy/web";
 import type { SessionMinutes } from "@/planner/types";
 import type { ProfileDraft } from "./model";
@@ -10,7 +11,7 @@ export function ProfileStep({ state, setState }: StepProps) {
   const p = state.profile;
   const set = (patch: Partial<ProfileDraft>) =>
     setState((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
-  const sameTimes = p.wake && p.wake === p.sleep;
+  const sameTimes = p.wake !== "" && p.wake === p.sleep;
   const badFocus =
     (p.focusStart === "") !== (p.focusEnd === "") ||
     (p.focusStart !== "" && p.focusEnd !== "" && p.focusEnd <= p.focusStart);
@@ -108,15 +109,13 @@ function TimeField(props: {
   return (
     <div className="field">
       <label htmlFor={props.id}>{props.label}</label>
-      <input
+      <TimeInput
         id={props.id}
-        type="time"
-        className="tnum"
         value={props.value}
-        required={!props.optional}
-        aria-invalid={props.error ? true : undefined}
-        aria-describedby={props.error ? `${props.id}-err` : undefined}
-        onChange={(e) => props.onChange(e.target.value)}
+        onChange={props.onChange}
+        allowEmpty={props.optional}
+        invalid={Boolean(props.error)}
+        describedBy={props.error ? `${props.id}-err` : undefined}
       />
       {props.hint && <span className="hint">{props.hint}</span>}
       {props.error && (

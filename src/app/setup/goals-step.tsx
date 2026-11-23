@@ -1,5 +1,18 @@
 "use client";
-import { useState } from "react";
+import {
+  ArrowUpToLine,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Hourglass,
+  MoreHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AutoTextarea } from "@/components/ui/AutoTextarea";
+import { IconButton } from "@/components/ui/IconButton";
+import { useFeedback } from "@/components/ui/feedback";
 import { webCopy } from "@/copy/web";
 import { addDaysToDateKey, toDateKey } from "@/lib/time";
 import { newKey, type GoalDraft, type GoalStatus, type TaskDraft } from "./model";
@@ -14,9 +27,21 @@ export function GoalsStep({
   openGoal,
   setOpenGoal,
 }: StepProps & { openGoal: string | null; setOpenGoal: (k: string | null) => void }) {
+  const { toast, confirm } = useFeedback();
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   const active = state.goals.filter((g) => g.status === "active");
   const waiting = state.goals.filter((g) => g.status === "waiting" || g.status === "paused");
   const done = state.goals.filter((g) => g.status === "done");
+
+  // Scroll to and highlight a goal that was just added (e.g. straight into the waiting list).
+  useEffect(() => {
+    if (!flashKey) return;
+    document
+      .getElementById(`goal-${flashKey}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setFlashKey(null), 1600);
+    return () => clearTimeout(timer);
+  }, [flashKey]);
 
   const update = (key: string, patch: Partial<GoalDraft>) =>
     setState((s) => ({
@@ -24,15 +49,21 @@ export function GoalsStep({
       goals: s.goals.map((g) => (g.key === key ? { ...g, ...patch } : g)),
     }));
 
-  const setStatus = (key: string, status: GoalStatus) =>
+  const setStatus = (key: string, status: GoalStatus) => {
+    if (status === "active" && active.length >= MAX_ACTIVE) {
+      toast(webCopy.feedback.activateFull, "info");
+      return;
+    }
     setState((s) => {
-      // Moving a goal to "active" puts it last among active goals (lowest priority).
+      // A goal moved to "active" goes last among active goals (lowest priority).
       const goal = s.goals.find((g) => g.key === key)!;
       const rest = s.goals.filter((g) => g.key !== key);
       const lastActive = rest.reduce((idx, g, i) => (g.status === "active" ? i : idx), -1);
       rest.splice(status === "active" ? lastActive + 1 : rest.length, 0, { ...goal, status });
       return { ...s, goals: rest };
     });
+    setFlashKey(key);
+  };
 
   const moveActive = (key: string, dir: -1 | 1) =>
     setState((s) => {
@@ -45,12 +76,13 @@ export function GoalsStep({
       return { ...s, goals };
     });
 
-  const addGoal = () =>
+  const addGoal = () => {
+    const key = newKey();
+    const isActive = active.length < MAX_ACTIVE;
     setState((s) => {
       const today = toDateKey(new Date(), s.profile.timeZone);
-      const isActive = s.goals.filter((g) => g.status === "active").length < MAX_ACTIVE;
       const goal: GoalDraft = {
-        key: newKey(),
+        key,
         id: null,
         title: "",
         deadline: addDaysToDateKey(today, 90),
@@ -61,10 +93,19 @@ export function GoalsStep({
       };
       return { ...s, goals: [...s.goals, goal] };
     });
+    if (!isActive) toast(webCopy.feedback.goalToWaiting, "info");
+    setFlashKey(key);
+  };
 
-  const removeGoal = (key: string) => {
-    if (!window.confirm(t.removeConfirm)) return;
-    setState((s) => ({ ...s, goals: s.goals.filter((g) => g.key !== key) }));
+  const removeGoal = async (key: string) => {
+    const ok = await confirm({
+      title: webCopy.confirm.removeGoalTitle,
+      body: webCopy.confirm.removeGoalBody,
+      confirmLabel: webCopy.confirm.removeGoalOk,
+      cancelLabel: webCopy.confirm.keep,
+      danger: true,
+    });
+    if (ok) setState((s) => ({ ...s, goals: s.goals.filter((g) => g.key !== key) }));
   };
 
   const opened = openGoal ? state.goals.find((g) => g.key === openGoal) : undefined;
@@ -90,53 +131,45 @@ export function GoalsStep({
       )}
 
       {active.map((g, i) => (
-        <div className={`goal g${i + 1}`} key={g.key}>
+        <div
+          className={`goal g${i + 1}${flashKey === g.key ? " flash" : ""}`}
+          key={g.key}
+          id={`goal-${g.key}`}
+        >
           <header>
             <span className="pri">{t.priority(i + 1)}</span>
             <span className="grow" />
-            <button
-              className="icon"
-              type="button"
-              aria-label={t.up}
-              title={t.up}
-              disabled={i === 0}
-              onClick={() => moveActive(g.key, -1)}
-            >
-              ↑
-            </button>
-            <button
-              className="icon"
-              type="button"
-              aria-label={t.down}
-              title={t.down}
-              disabled={i === active.length - 1}
-              onClick={() => moveActive(g.key, 1)}
-            >
-              ↓
-            </button>
-            <button
-              className="btn small ghost"
-              type="button"
-              onClick={() => setStatus(g.key, "waiting")}
-            >
-              {t.toWaiting}
-            </button>
-            <button
-              className="btn small ghost"
-              type="button"
-              onClick={() => setStatus(g.key, "done")}
-            >
-              {t.markDone}
-            </button>
-            <button
-              className="icon"
-              type="button"
-              aria-label={t.remove}
-              title={t.remove}
-              onClick={() => removeGoal(g.key)}
-            >
-              ×
-            </button>
+            <div className="btn-group">
+              <IconButton
+                icon={ChevronUp}
+                label={t.up}
+                disabled={i === 0}
+                onClick={() => moveActive(g.key, -1)}
+              />
+              <IconButton
+                icon={ChevronDown}
+                label={t.down}
+                disabled={i === active.length - 1}
+                onClick={() => moveActive(g.key, 1)}
+              />
+              <Menu
+                label={t.more}
+                items={[
+                  {
+                    icon: Hourglass,
+                    label: t.toWaiting,
+                    onSelect: () => setStatus(g.key, "waiting"),
+                  },
+                  { icon: Check, label: t.markDone, onSelect: () => setStatus(g.key, "done") },
+                  {
+                    icon: Trash2,
+                    label: t.remove,
+                    danger: true,
+                    onSelect: () => removeGoal(g.key),
+                  },
+                ]}
+              />
+            </div>
           </header>
           <div className="grid2">
             <div className="field full">
@@ -186,9 +219,12 @@ export function GoalsStep({
           <p className="hint">{t.waitingHint}</p>
           <div className="waitlist">
             {waiting.map((g) => (
-              <div className="waitrow" key={g.key}>
+              <div
+                className={`waitrow${flashKey === g.key ? " goal flash" : ""}`}
+                key={g.key}
+                id={`goal-${g.key}`}
+              >
                 <input
-                  className="grow"
                   type="text"
                   aria-label={t.name}
                   value={g.title}
@@ -198,8 +234,6 @@ export function GoalsStep({
                 <button
                   className="btn small"
                   type="button"
-                  disabled={active.length >= MAX_ACTIVE}
-                  title={active.length >= MAX_ACTIVE ? t.activateFull : undefined}
                   onClick={() => setStatus(g.key, "active")}
                 >
                   {t.activate}
@@ -211,14 +245,12 @@ export function GoalsStep({
                 >
                   {t.openTasks}
                 </button>
-                <button
-                  className="icon"
-                  type="button"
-                  aria-label={t.remove}
+                <IconButton
+                  icon={X}
+                  label={t.remove}
+                  variant="danger"
                   onClick={() => removeGoal(g.key)}
-                >
-                  ×
-                </button>
+                />
               </div>
             ))}
           </div>
@@ -230,22 +262,78 @@ export function GoalsStep({
           <h3>{t.doneTitle}</h3>
           <div className="waitlist">
             {done.map((g) => (
-              <div className="waitrow" key={g.key}>
-                <span className="grow">✓ {g.title}</span>
+              <div className="waitrow" key={g.key} id={`goal-${g.key}`}>
+                <span>✓ {g.title}</span>
                 <button
                   className="btn small ghost"
                   type="button"
-                  disabled={active.length >= MAX_ACTIVE}
                   onClick={() => setStatus(g.key, "active")}
                 >
                   {t.activate}
                 </button>
+                <span />
+                <IconButton
+                  icon={X}
+                  label={t.remove}
+                  variant="danger"
+                  onClick={() => removeGoal(g.key)}
+                />
               </div>
             ))}
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/** Small "⋯" menu; closes on outside click or Escape. */
+function Menu({
+  label,
+  items,
+}: {
+  label: string;
+  items: { icon: typeof Check; label: string; onSelect: () => void; danger?: boolean }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu" ref={ref}>
+      <IconButton icon={MoreHorizontal} label={label} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="menu-list" role="menu">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              className={it.danger ? "danger" : undefined}
+              onClick={() => {
+                setOpen(false);
+                it.onSelect();
+              }}
+            >
+              <it.icon size={16} strokeWidth={2.4} aria-hidden="true" />
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -357,11 +445,10 @@ function TaskList({
               onChange={() => patch(i, { done: !x.done })}
             />
             <div className="tn">
-              <input
-                type="text"
-                aria-label={tt.name}
+              <AutoTextarea
+                ariaLabel={tt.name}
                 value={x.title}
-                onChange={(e) => patch(i, { title: e.target.value })}
+                onChange={(v) => patch(i, { title: v })}
               />
               {i === nextIdx && <span className="badge">{tt.next}</span>}
             </div>
@@ -380,42 +467,30 @@ function TaskList({
               <em>{tt.minutes}</em>
             </label>
             <div className="acts">
-              <button
-                className="icon"
-                type="button"
-                aria-label={tt.top}
-                title={tt.top}
+              <IconButton
+                icon={ArrowUpToLine}
+                label={tt.top}
                 disabled={i === 0}
                 onClick={() => move(i, 0)}
-              >
-                ⤒
-              </button>
-              <button
-                className="icon"
-                type="button"
-                aria-label={tt.up}
+              />
+              <IconButton
+                icon={ChevronUp}
+                label={tt.up}
                 disabled={i === 0}
                 onClick={() => move(i, i - 1)}
-              >
-                ↑
-              </button>
-              <button
-                className="icon"
-                type="button"
-                aria-label={tt.down}
+              />
+              <IconButton
+                icon={ChevronDown}
+                label={tt.down}
                 disabled={i === tasks.length - 1}
                 onClick={() => move(i, i + 1)}
-              >
-                ↓
-              </button>
-              <button
-                className="icon"
-                type="button"
-                aria-label={tt.del}
+              />
+              <IconButton
+                icon={X}
+                label={tt.del}
+                variant="danger"
                 onClick={() => onChange(tasks.filter((_, k) => k !== i))}
-              >
-                ×
-              </button>
+              />
             </div>
           </li>
         ))}

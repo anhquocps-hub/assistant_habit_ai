@@ -1,5 +1,9 @@
 "use client";
+import { X } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
+import { IconButton } from "@/components/ui/IconButton";
+import { TimeInput } from "@/components/ui/TimeInput";
+import { useFeedback } from "@/components/ui/feedback";
 import { WEEKDAY_SHORT, errorText, webCopy } from "@/copy/web";
 import {
   ALL_WEEKDAYS,
@@ -77,35 +81,31 @@ export function HabitsStep({ state, setState, botUsername }: StepProps & { botUs
                 value={h.title}
                 onChange={(e) => patch(h.key, { title: e.target.value })}
               />
-              <button
-                className="icon"
-                type="button"
-                aria-label={t.del}
+              <IconButton
+                icon={X}
+                label={t.del}
+                variant="danger"
                 onClick={() => setHabits((l) => l.filter((x) => x.key !== h.key))}
-              >
-                ×
-              </button>
+              />
               <div className="chainrow">
                 <label>
                   {t.chainSleep}{" "}
-                  <input
-                    type="time"
-                    className="tnum"
+                  <TimeInput
+                    ariaLabel={t.chainSleep}
                     value={state.profile.sleep}
-                    onChange={(e) =>
-                      setState((s) => ({ ...s, profile: { ...s.profile, sleep: e.target.value } }))
+                    onChange={(v) =>
+                      setState((s) => ({ ...s, profile: { ...s.profile, sleep: v } }))
                     }
                   />
                 </label>
                 <span>→</span>
                 <label>
                   {t.chainWake}{" "}
-                  <input
-                    type="time"
-                    className="tnum"
+                  <TimeInput
+                    ariaLabel={t.chainWake}
                     value={state.profile.wake}
-                    onChange={(e) =>
-                      setState((s) => ({ ...s, profile: { ...s.profile, wake: e.target.value } }))
+                    onChange={(v) =>
+                      setState((s) => ({ ...s, profile: { ...s.profile, wake: v } }))
                     }
                   />
                 </label>
@@ -122,15 +122,11 @@ export function HabitsStep({ state, setState, botUsername }: StepProps & { botUs
                 value={h.title}
                 onChange={(e) => patch(h.key, { title: e.target.value })}
               />
-              <input
-                type="time"
-                className="tnum"
-                aria-label={t.time}
-                title={t.noTime}
+              <TimeInput
+                ariaLabel={t.time}
+                allowEmpty
                 value={h.minute == null ? "" : formatHHmm(h.minute)}
-                onChange={(e) =>
-                  patch(h.key, { minute: e.target.value ? parseHHmm(e.target.value) : null })
-                }
+                onChange={(v) => patch(h.key, { minute: v ? parseHHmm(v) : null })}
               />
               <label className="mm dur">
                 <input
@@ -148,14 +144,12 @@ export function HabitsStep({ state, setState, botUsername }: StepProps & { botUs
                 />
                 <em>{webCopy.tasks.minutes}</em>
               </label>
-              <button
-                className="icon"
-                type="button"
-                aria-label={t.del}
+              <IconButton
+                icon={X}
+                label={t.del}
+                variant="danger"
                 onClick={() => setHabits((l) => l.filter((x) => x.key !== h.key))}
-              >
-                ×
-              </button>
+              />
               <div className="chips" role="group" aria-label={webCopy.week.day}>
                 {WEEKDAY_SHORT.map((d, k) => {
                   const on = h.weekdays.includes(k as Weekday);
@@ -257,6 +251,7 @@ const safe = (v: string) => {
 const tg = webCopy.telegram;
 
 function TelegramSection({ state, setState, botUsername }: StepProps & { botUsername: string }) {
+  const { toast, confirm } = useFeedback();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { linked, code, codeExpiresAt } = state.telegram;
@@ -273,11 +268,13 @@ function TelegramSection({ state, setState, botUsername }: StepProps & { botUser
     if (linked || !codeLive) return;
     const timer = setInterval(async () => {
       const r = await telegramStatusAction();
-      if (r.ok && r.data.linked)
+      if (r.ok && r.data.linked) {
         setState((s) => ({ ...s, telegram: { linked: true, code: null, codeExpiresAt: null } }));
+        toast(webCopy.feedback.telegramLinked);
+      }
     }, 3000);
     return () => clearInterval(timer);
-  }, [linked, codeLive, setState]);
+  }, [linked, codeLive, setState, toast]);
 
   return (
     <div className="sub">
@@ -293,8 +290,15 @@ function TelegramSection({ state, setState, botUsername }: StepProps & { botUser
               className="btn small ghost"
               type="button"
               disabled={pending}
-              onClick={() => {
-                if (!window.confirm(tg.unlinkConfirm)) return;
+              onClick={async () => {
+                const ok = await confirm({
+                  title: webCopy.confirm.unlinkTitle,
+                  body: webCopy.confirm.unlinkBody,
+                  confirmLabel: webCopy.confirm.unlinkOk,
+                  cancelLabel: webCopy.confirm.keep,
+                  danger: true,
+                });
+                if (!ok) return;
                 start(async () => {
                   await unlinkTelegramAction();
                   setState((s) => ({
@@ -368,6 +372,7 @@ function TelegramSection({ state, setState, botUsername }: StepProps & { botUser
 const ak = webCopy.apiKey;
 
 function ApiKeySection({ state, setState }: StepProps) {
+  const { toast } = useFeedback();
   const [provider, setProvider] = useState<KeyProvider>(
     state.apiKey?.baseUrl ? "openai_compatible" : (state.apiKey?.provider ?? "anthropic"),
   );
@@ -475,6 +480,7 @@ function ApiKeySection({ state, setState }: StepProps) {
               if (r.ok) {
                 setApiKey("");
                 setState((s) => ({ ...s, apiKey: r.data }));
+                toast(webCopy.feedback.keySaved);
               } else setError(errorText(r.error));
             })
           }

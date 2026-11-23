@@ -66,8 +66,14 @@ export const BlockSchema = z
     startMinute: z.number().int().min(0).max(1439),
     endMinute: z.number().int().min(1).max(1440),
     title: text(100).min(1, "title"),
+    repeatWeeks: z.number().int().min(1).max(3),
+    anchorDate: dateKey.nullable(),
   })
-  .refine((b) => b.endMinute > b.startMinute, { path: ["endMinute"], message: "end_before_start" });
+  .refine((b) => b.endMinute > b.startMinute, { path: ["endMinute"], message: "end_before_start" })
+  .refine((b) => b.repeatWeeks === 1 || b.anchorDate != null, {
+    path: ["anchorDate"],
+    message: "anchor_missing",
+  });
 export const BlocksSchema = z.array(BlockSchema).max(100);
 export type BlockInput = z.infer<typeof BlockSchema>;
 
@@ -82,6 +88,18 @@ export const HabitSchema = z.object({
 });
 export const HabitsSchema = z.array(HabitSchema).max(3, "max_habits");
 export type HabitInput = z.infer<typeof HabitSchema>;
+
+/** Step 2 payload: goals plus each goal's ordered tasks, keyed by the goal's client key. */
+export const GoalsStepSchema = z.object({
+  goals: GoalsSchema,
+  tasks: z.record(z.string().min(1).max(64), z.array(TaskSchema).max(300)),
+});
+
+/** Step 4 payload: profile (sleep/wake can change when merging habits) plus habits. */
+export const HabitsStepSchema = z.object({
+  profile: ProfileSchema,
+  habits: HabitsSchema,
+});
 
 export const KeyProviderSchema = z.enum(["anthropic", "openai", "openai_compatible"]);
 export type KeyProvider = z.infer<typeof KeyProviderSchema>;

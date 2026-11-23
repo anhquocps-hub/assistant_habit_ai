@@ -1,6 +1,7 @@
 /** Step 1 of the daily plan: free time left in a day (docs/01 §10). */
 import { MINUTES_PER_DAY, PLAN_ROUNDING_MINUTES, ceilToStep, floorToStep } from "@/lib/time";
 import type { Weekday } from "@/lib/time";
+import { occursInWeekOf } from "@/lib/recurrence";
 import type { BusyBlock, PlannerHabit, PlannerProfile, Slot } from "./types";
 
 /** Buffer kept around every busy block and habit. */
@@ -10,11 +11,16 @@ export const MIN_SLOT_MINUTES = 25;
 /** Habits saved without a duration still take this long. */
 export const DEFAULT_HABIT_MINUTES = 15;
 
+/**
+ * `dateKey` (optional) is the day being planned: blocks repeating every 2 or 3 weeks only count
+ * in their weeks. Without it every block counts (the week grid's "this weekday" view).
+ */
 export function computeFreeSlots(
   profile: PlannerProfile,
   blocks: BusyBlock[],
   habits: PlannerHabit[],
   weekday: Weekday,
+  dateKey?: string,
 ): Slot[] {
   const dayStart = profile.wakeMinute;
   // Sleeping after midnight (or at the same minute) means the day runs until 24:00.
@@ -22,7 +28,15 @@ export function computeFreeSlots(
 
   const busy: Slot[] = [
     ...blocks
-      .filter((b) => b.weekday === weekday)
+      .filter(
+        (b) =>
+          b.weekday === weekday &&
+          (dateKey == null ||
+            occursInWeekOf(
+              { repeatWeeks: b.repeatWeeks ?? 1, anchorDate: b.anchorDate ?? null },
+              dateKey,
+            )),
+      )
       .map((b) => ({ start: b.startMinute, end: b.endMinute })),
     ...habits
       .filter((h) => h.minute != null && h.weekdays.includes(weekday))

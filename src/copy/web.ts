@@ -79,6 +79,7 @@ export const webCopy = {
     add: "+ Thêm mục tiêu",
     up: "Tăng ưu tiên",
     down: "Giảm ưu tiên",
+    more: "Thêm thao tác",
     toWaiting: "Chuyển vào danh sách chờ",
     remove: "Xóa mục tiêu",
     removeConfirm: "Xóa mục tiêu này và danh sách việc của nó?",
@@ -133,6 +134,18 @@ export const webCopy = {
     add: "+ Thêm khối bằng tay",
     endError: "Giờ kết thúc phải sau giờ bắt đầu.",
     count: (n: number) => `${n} khối bận trong tuần.`,
+    repeat: "Lặp lại",
+    repeatOptions: { 1: "Mỗi tuần", 2: "2 tuần một lần", 3: "3 tuần một lần" } as Record<
+      number,
+      string
+    >,
+    repeatShort: (n: number) => (n === 1 ? "" : `${n} tuần/lần`),
+    startWeek: "bắt đầu từ tuần",
+    weekOf: (monday: string) => `${monday.slice(8, 10)}/${monday.slice(5, 7)}`,
+    offWeek: "Không có trong tuần đang xem",
+    listTitle: (n: number) => `Lịch cố định trong tuần (${n})`,
+    listEmpty: "Chưa có khối lịch nào.",
+    edit: "Sửa",
   },
   habits: {
     title: "Thói quen",
@@ -211,6 +224,33 @@ export const webCopy = {
     note: "Tin xem thử dùng đúng cách xếp việc của bot thật.",
     preview: "Bấm nút để thử tick như trên Telegram.",
     empty: "Thêm mục tiêu và việc để thấy tin sáng mẫu.",
+    prevWeek: "Tuần trước",
+    nextWeek: "Tuần sau",
+    weekLabel: (offset: number, monday: string) =>
+      offset === 0
+        ? "Tuần này"
+        : offset === 1
+          ? "Tuần sau"
+          : `Tuần từ ${monday.slice(8, 10)}/${monday.slice(5, 7)}`,
+  },
+  feedback: {
+    saved: "Đã lưu.",
+    savedAll: (t: string) => `Đã lưu. Sáng mai bot nhắn bạn lúc ${t}.`,
+    goalToWaiting: "Đã đủ 3 mục tiêu đang chạy, nên mục tiêu mới được thêm vào danh sách chờ.",
+    activateFull:
+      "Đã đủ 3 mục tiêu đang chạy. Hãy chuyển một mục tiêu vào chờ hoặc đánh dấu hoàn thành trước.",
+    telegramLinked: "Đã kết nối Telegram.",
+    keySaved: "Đã kiểm tra và lưu API key.",
+    blockDeleted: "Đã xóa khối lịch.",
+  },
+  confirm: {
+    removeGoalTitle: "Xóa mục tiêu này?",
+    removeGoalBody: "Danh sách việc của mục tiêu cũng bị xóa. Lịch sử tin nhắn cũ vẫn giữ.",
+    removeGoalOk: "Xóa mục tiêu",
+    unlinkTitle: "Ngắt kết nối Telegram?",
+    unlinkBody: "Bot sẽ ngừng nhắn tin cho bạn cho đến khi bạn kết nối lại.",
+    unlinkOk: "Ngắt kết nối",
+    keep: "Giữ lại",
   },
   errors: {
     server: "Có lỗi khi lưu. Thử lại sau ít giây nhé.",
@@ -223,6 +263,7 @@ export const webCopy = {
     end_before_start: "Có khối bận có giờ kết thúc không sau giờ bắt đầu.",
     weekdays: "Mỗi thói quen cần ít nhất một ngày trong tuần.",
     max_habits: "Tối đa 3 thói quen.",
+    anchor_missing: "Khối lặp 2 hoặc 3 tuần một lần cần chọn tuần bắt đầu.",
     time_zone: "Múi giờ không hợp lệ.",
     key_short: "Key quá ngắn. Kiểm tra lại giúp mình.",
     confirm: "Hãy gõ đúng chữ XÓA để xác nhận.",

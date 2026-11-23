@@ -183,7 +183,13 @@ export function toPlannerInput(s: SetupState, dateKey: string): PlannerInput {
     },
     blocks: s.blocks
       .filter((b) => b.endMinute > b.startMinute)
-      .map((b) => ({ weekday: b.weekday, startMinute: b.startMinute, endMinute: b.endMinute })),
+      .map((b) => ({
+        weekday: b.weekday,
+        startMinute: b.startMinute,
+        endMinute: b.endMinute,
+        repeatWeeks: b.repeatWeeks,
+        anchorDate: b.anchorDate,
+      })),
     habits: s.habits.map((h) => ({
       id: h.key,
       title: h.title,
@@ -199,6 +205,11 @@ export interface Preview {
   view: MorningMessageView;
   /** Planned items for the week grid overlay: goal index (0..2) for the colour. */
   overlay: { slot: number; goalIndex: number; startMinute: number; spanMinutes: number }[];
+}
+
+/** Goal colour index (0..2) of each planned slot, for the preview's number circles. */
+export function goalIndexBySlot(p: Preview): Record<number, number> {
+  return Object.fromEntries(p.overlay.map((o) => [o.slot, o.goalIndex]));
 }
 
 export function buildPreview(s: SetupState, dateKey: string): Preview {

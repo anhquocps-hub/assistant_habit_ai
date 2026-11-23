@@ -117,6 +117,8 @@ export async function loadSetup(db: Db, userId: string): Promise<SetupData> {
       startMinute: b.startMinute,
       endMinute: b.endMinute,
       title: b.title,
+      repeatWeeks: b.repeatWeeks,
+      anchorDate: b.anchorDate,
     })),
     habits: habitRows.map((h) => ({
       id: h.id,

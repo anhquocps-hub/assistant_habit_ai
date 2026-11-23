@@ -139,6 +139,8 @@ export function createPlanRepo(db: Db): PlanRepo {
             weekday: b.weekday as Weekday,
             startMinute: b.startMinute,
             endMinute: b.endMinute,
+            repeatWeeks: b.repeatWeeks,
+            anchorDate: b.anchorDate,
           })),
           habits: habitRows.map((h) => ({
             id: h.id,

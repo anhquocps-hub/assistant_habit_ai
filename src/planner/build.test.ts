@@ -161,6 +161,19 @@ describe("buildDailyPlan", () => {
     expect(used).toBeLessThanOrEqual(plan.budgetMinutes);
   });
 
+  it("counts a block repeating every 2 weeks only in its weeks", () => {
+    // Monday 23/11 is in the anchor week; Monday 30/11 is not.
+    const busyAllDay = {
+      ...block("06:00", "23:00"),
+      repeatWeeks: 2,
+      anchorDate: "2026-11-23",
+    };
+    expect(buildDailyPlan(input({ blocks: [busyAllDay] })).items).toEqual([]);
+    expect(
+      buildDailyPlan(input({ dateKey: "2026-11-30", blocks: [busyAllDay] })).items.length,
+    ).toBeGreaterThan(0);
+  });
+
   it("is deterministic", () => {
     const same = input();
     expect(buildDailyPlan(structuredClone(same))).toEqual(buildDailyPlan(structuredClone(same)));

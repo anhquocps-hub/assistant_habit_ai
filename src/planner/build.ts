@@ -30,7 +30,13 @@ export class PlannerError extends Error {
 
 export function buildDailyPlan(input: PlannerInput): DailyPlanResult {
   const weekday = weekdayOfDateKey(input.dateKey);
-  const freeSlots = computeFreeSlots(input.profile, input.blocks, input.habits, weekday);
+  const freeSlots = computeFreeSlots(
+    input.profile,
+    input.blocks,
+    input.habits,
+    weekday,
+    input.dateKey,
+  );
   const selection = selectTasks(input.goals, input.dateKey);
   const { items, budgetMinutes } = fitIntoSlots(selection.picked, freeSlots, input.profile);
 

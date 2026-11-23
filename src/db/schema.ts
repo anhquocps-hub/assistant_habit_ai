@@ -178,10 +178,15 @@ export const blocks = pgTable(
     startMinute: smallint("start_minute").notNull(),
     endMinute: smallint("end_minute").notNull(),
     title: text("title").notNull(),
+    /** 1 = every week, 2 = every 2 weeks, 3 = every 3 weeks. */
+    repeatWeeks: smallint("repeat_weeks").notNull().default(1),
+    /** Monday of a week the block happens in (needed when repeatWeeks > 1). */
+    anchorDate: date("anchor_date"),
     ...timestamps,
   },
   (t) => [
     index("blocks_user_weekday_idx").on(t.userId, t.weekday),
+    check("blocks_repeat_check", sql`${t.repeatWeeks} between 1 and 3`),
     check("blocks_weekday_check", sql`${t.weekday} between 0 and 6`),
     check(
       "blocks_range_check",

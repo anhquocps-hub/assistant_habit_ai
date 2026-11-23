@@ -40,7 +40,14 @@ describe("week grid", () => {
   });
 
   it("moves a block keeping its length and grab point, across days", () => {
-    const b = { weekday: 0 as const, startMinute: t("08:00"), endMinute: t("10:00"), title: "Học" };
+    const b = {
+      weekday: 0 as const,
+      startMinute: t("08:00"),
+      endMinute: t("10:00"),
+      title: "Học",
+      repeatWeeks: 1,
+      anchorDate: null,
+    };
     expect(moveBlock(b, 3, t("13:20"), 30)).toMatchObject({
       weekday: 3,
       startMinute: t("12:45"),
@@ -53,7 +60,14 @@ describe("week grid", () => {
   });
 
   it("resizes but never below 15 minutes", () => {
-    const b = { weekday: 0 as const, startMinute: t("08:00"), endMinute: t("09:00"), title: "Học" };
+    const b = {
+      weekday: 0 as const,
+      startMinute: t("08:00"),
+      endMinute: t("09:00"),
+      title: "Học",
+      repeatWeeks: 1,
+      anchorDate: null,
+    };
     expect(resizeBlock(b, t("10:22")).endMinute).toBe(t("10:15"));
     expect(resizeBlock(b, t("07:00")).endMinute).toBe(t("08:15"));
   });

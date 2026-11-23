@@ -2,6 +2,14 @@
 
 > Nguồn tham chiếu: bản mô phỏng tương tác https://claude.ai/artifact/CYT37tEL9j7G3GPhANK1Fk
 > Bản mô phỏng là prototype HTML một file để chốt hình thức, chuyển động và hành vi, **không phải code production**. Khi làm thật, giữ nguyên token, bố cục, chuyển động và hành vi dưới đây.
+> **Cập nhật 2026-11-23 sau đợt sửa UI 1 (xem `fix-ui-plan.md`):**
+> - Icon dùng **Lucide** trong nút tròn 36px, không dùng ký tự ↑ ↓ ⤒ ×, vì trên Windows chúng hiện bằng font emoji.
+> - Ô giờ luôn dạng **24h tự làm** (`TimeInput`), không dùng `<input type="time">` của trình duyệt.
+> - Xác nhận bằng **popup tự làm**, phản hồi bằng **toast**. Không dùng `window.alert` hay `window.confirm`.
+> - Thẻ mục tiêu bo **8px**.
+> - Nút Đăng xuất nền `--accent-text` chữ trắng.
+> - Khung xem trước Telegram trên web vẽ bằng component (số thứ tự là vòng tròn màu mục tiêu) từ cùng dữ liệu và cùng hàm tạo chữ với bot.
+>
 > Phiên bản 2: đổi sang phong cách ấm, tròn, có chuyển động (tham khảo hướng thị giác của các app theo dõi thói quen: nền kem đào, khối trắng bo lớn, nút cam dạng viên thuốc, mốc chọn màu nâu đậm, thanh tiến độ sọc chéo). Chỉ lấy hướng phong cách, không sao chép bố cục, hình minh họa hay nhân vật của app nào.
 
 ## 1. Hướng thiết kế
@@ -74,7 +82,7 @@ Quy tắc chung: **không có góc nhọn**. Thẻ lớn thì bo lớn, mục nh
 | Thành phần | Bo góc | Ghi chú |
 |---|---|---|
 | Thẻ chính (`.card`) | 28px | padding 26px, đổ bóng mềm `--shadow`, không viền |
-| Thẻ mục tiêu | 24px | nền `--field`, dải màu mục tiêu 8px bên trái |
+| Thẻ mục tiêu | **8px** (đổi 2026-11-23, trước là 24px) | nền `--field`, dải màu mục tiêu 8px bên trái |
 | Thẻ độ đầy đủ dữ liệu | 28px | nền `--peach` |
 | Ô nhập liệu | 16px | nền `--field`, viền trong suốt 2px, cao tối thiểu 44px |
 | Nút, chip, thẻ trạng thái | 999px (viên thuốc) | nút cao tối thiểu 44px, nút nhỏ 36px |

@@ -19,6 +19,9 @@ export interface BusyBlock {
   weekday: Weekday;
   startMinute: number;
   endMinute: number;
+  /** 1 (default) = every week, 2 or 3 = every 2 or 3 weeks starting from anchorDate's week. */
+  repeatWeeks?: number;
+  anchorDate?: string | null;
 }
 
 export interface PlannerHabit {

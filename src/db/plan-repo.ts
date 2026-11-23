@@ -243,36 +243,38 @@ export function createPlanRepo(db: Db): PlanRepo {
       const [plan] = await db.select().from(dailyPlans).where(eq(dailyPlans.id, planId));
       if (!plan) throw new Error("plan not found");
 
-      const itemRows = await db
-        .select({
-          slot: planItems.slot,
-          startMinute: planItems.startMinute,
-          minutes: planItems.minutes,
-          status: planItems.status,
-          reason: planItems.reason,
-          title: tasks.title,
-          estimated: tasks.estimatedMinutes,
-          goalTitle: goals.title,
-        })
-        .from(planItems)
-        .innerJoin(tasks, eq(tasks.id, planItems.taskId))
-        .innerJoin(goals, eq(goals.id, tasks.goalId))
-        .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.userId, plan.userId)))
-        .orderBy(asc(planItems.slot));
-
+      // Items and habits are independent: fetch them in parallel.
       const weekday = weekdayOfDateKey(plan.day);
-      const habitRows = await db
-        .select({ title: habits.title, minute: habits.minute })
-        .from(habits)
-        .where(
-          and(
-            eq(habits.userId, plan.userId),
-            eq(habits.status, "active"),
-            isNull(habits.deletedAt),
-            sql`${weekday} = any(${habits.weekdays})`,
-          ),
-        )
-        .orderBy(sql`${habits.minute} asc nulls last`);
+      const [itemRows, habitRows] = await Promise.all([
+        db
+          .select({
+            slot: planItems.slot,
+            startMinute: planItems.startMinute,
+            minutes: planItems.minutes,
+            status: planItems.status,
+            reason: planItems.reason,
+            title: tasks.title,
+            estimated: tasks.estimatedMinutes,
+            goalTitle: goals.title,
+          })
+          .from(planItems)
+          .innerJoin(tasks, eq(tasks.id, planItems.taskId))
+          .innerJoin(goals, eq(goals.id, tasks.goalId))
+          .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.userId, plan.userId)))
+          .orderBy(asc(planItems.slot)),
+        db
+          .select({ title: habits.title, minute: habits.minute })
+          .from(habits)
+          .where(
+            and(
+              eq(habits.userId, plan.userId),
+              eq(habits.status, "active"),
+              isNull(habits.deletedAt),
+              sql`${weekday} = any(${habits.weekdays})`,
+            ),
+          )
+          .orderBy(sql`${habits.minute} asc nulls last`),
+      ]);
 
       return {
         dateKey: plan.day,

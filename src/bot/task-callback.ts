@@ -13,11 +13,16 @@ export interface CallbackInput {
   data: string;
 }
 
-/** Returns the short text shown to the user as the callback answer. */
+/**
+ * Returns the short text shown to the user as the callback answer.
+ * `answerEarly`, if given, is called as soon as the DB is updated — before the message is
+ * re-rendered — so the button's loading spinner stops quickly.
+ */
 export async function handleTaskCallback(
   repo: PlanRepo,
   channel: MessageChannel,
   input: CallbackInput,
+  answerEarly?: (text: string) => Promise<void>,
 ): Promise<string> {
   const cb = parseCallback(input.data);
   if (!cb) return copy.invalid;
@@ -31,9 +36,11 @@ export async function handleTaskCallback(
   const result = await repo.setItemDone(plan.planId, cb.slot, cb.action === "done");
   if (result === "not_found") return copy.notFound;
 
+  const answer = cb.action === "done" ? copy.done(cb.slot) : copy.undone(cb.slot);
+  await answerEarly?.(answer);
+
   // Re-render even when unchanged, so a stale keyboard catches up with the real state.
   const view = await repo.loadMorningView(plan.planId);
   await channel.edit(input.chatId, input.messageId, renderMorningMessage(view));
-
-  return cb.action === "done" ? copy.done(cb.slot) : copy.undone(cb.slot);
+  return answer;
 }

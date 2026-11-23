@@ -20,16 +20,28 @@ export function createBot(token: string, getRepo?: () => PlanRepo): Bot {
       await ctx.answerCallbackQuery({ text: taskCallbackCopy.invalid });
       return;
     }
-    try {
-      const text = await handleTaskCallback(getRepo(), createTelegramChannel(ctx.api), {
-        chatId: String(message.chat.id),
-        messageId: String(message.message_id),
-        data: ctx.callbackQuery.data,
-      });
+    // A callback can be answered only once: answer early when possible, else at the end.
+    let answered = false;
+    const answer = async (text: string) => {
+      if (answered) return;
+      answered = true;
       await ctx.answerCallbackQuery({ text });
+    };
+    try {
+      const text = await handleTaskCallback(
+        getRepo(),
+        createTelegramChannel(ctx.api),
+        {
+          chatId: String(message.chat.id),
+          messageId: String(message.message_id),
+          data: ctx.callbackQuery.data,
+        },
+        answer,
+      );
+      await answer(text);
     } catch (error) {
       logError("callback_failed", ctx.update.update_id, error);
-      await ctx.answerCallbackQuery({ text: taskCallbackCopy.error });
+      await answer(taskCallbackCopy.error);
     }
   });
 

@@ -89,6 +89,28 @@ describe("handleTaskCallback", () => {
     expect(s.tasks.get("t2")?.remainingMinutes).toBe(120);
   });
 
+  it("answers the press before re-rendering the message", async () => {
+    const s = await sentPlan();
+    const order: string[] = [];
+    const editsBefore = s.edits.length;
+    await handleTaskCallback(
+      s.repo,
+      {
+        ...s.channel,
+        edit: async (...args) => {
+          order.push("edit");
+          await s.channel.edit(...args);
+        },
+      },
+      { chatId: "111", messageId: s.messageId, data: encodeTaskCallback(DAY, 1, "done") },
+      async (text) => {
+        order.push(`answer:${text}`);
+      },
+    );
+    expect(order).toEqual(["answer:Đã tick việc 1.", "edit"]);
+    expect(s.edits.length).toBe(editsBefore + 1);
+  });
+
   it("applies a repeated press only once", async () => {
     const s = await sentPlan();
     const data = encodeTaskCallback(DAY, 1, "done");

@@ -1759,6 +1759,7 @@ details.blocklist summary svg {
   background: var(--surface);
   min-height: 44px;
   padding: 0 16px;
+  border-radius: 16px; /* same as the other inputs in the row, not a pill */
 }
 .hab .mm::before {
   content: none; /* no clock icon */

@@ -1,0 +1,46 @@
+{
+  "_note": "Copy to scripts/seed-me.json (gitignored) and fill in your own data. Times are HH:mm, weekdays 0 = Monday ... 6 = Sunday. Get telegramChatId by sending /id to the bot.",
+  "email": "ban@example.com",
+  "telegramChatId": "123456789",
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "profile": {
+    "wake": "06:00",
+    "sleep": "23:00",
+    "morningMessage": "06:30",
+    "eveningMessage": "21:30",
+    "focusStart": "07:00",
+    "focusEnd": "11:00",
+    "sessionMinutes": 50
+  },
+  "blocks": [
+    { "weekdays": [0, 2, 4], "from": "13:00", "to": "17:00", "title": "Học trên trường" },
+    { "weekdays": [1, 3], "from": "07:30", "to": "11:30", "title": "Học trên trường" }
+  ],
+  "goals": [
+    {
+      "title": "Đạt IELTS 7.0",
+      "deadline": "2027-03-16",
+      "priority": 1,
+      "currentLevel": "Đang 5.5, chưa luyện Writing",
+      "tasks": [
+        { "title": "Viết 1 bài Writing Task 2, tự chấm theo 4 tiêu chí", "minutes": 60 },
+        { "title": "Làm 1 đề Listening, ghi lại 10 từ bỏ lỡ", "minutes": 50 }
+      ]
+    },
+    {
+      "title": "Hoàn thành đồ án tốt nghiệp",
+      "deadline": "2027-01-22",
+      "priority": 2,
+      "currentLevel": "Xong chương 1 và 2",
+      "tasks": [{ "title": "Viết bản nháp chương 3", "minutes": 90 }]
+    }
+  ],
+  "habits": [
+    {
+      "title": "Đọc sách 20 phút",
+      "time": "21:00",
+      "durationMinutes": 20,
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  ]
+}

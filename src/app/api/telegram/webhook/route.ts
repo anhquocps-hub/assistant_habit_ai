@@ -1,5 +1,7 @@
 import { webhookCallback } from "grammy";
 import { createBot } from "@/bot/bot";
+import { getDb } from "@/db/client";
+import { createPlanRepo } from "@/db/plan-repo";
 
 let handler: ((req: Request) => Promise<Response>) | undefined;
 
@@ -10,8 +12,9 @@ function getHandler() {
     if (!token || !secretToken) {
       throw new Error("TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET must be set");
     }
+    const bot = createBot(token, () => createPlanRepo(getDb()));
     // grammY checks the X-Telegram-Bot-Api-Secret-Token header on every request (docs/03 §9).
-    handler = webhookCallback(createBot(token), "std/http", { secretToken });
+    handler = webhookCallback(bot, "std/http", { secretToken });
   }
   return handler;
 }

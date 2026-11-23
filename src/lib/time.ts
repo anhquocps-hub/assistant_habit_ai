@@ -116,6 +116,15 @@ export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round(ms / 86_400_000);
 }
 
+/**
+ * True when `nowMinute` is within [target, target + window) minutes, wrapping past midnight.
+ * Used to send a morning message late (cron hiccup) but never hours late.
+ */
+export function isWithinWindow(nowMinute: number, targetMinute: number, windowMinutes: number) {
+  const diff = (nowMinute - targetMinute + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return diff < windowMinutes;
+}
+
 export function isValidTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });

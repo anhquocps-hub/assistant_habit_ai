@@ -37,6 +37,9 @@ yarn-error.log*
 # roadmap eval output (contains raw AI results)
 /eval-results/
 
+# personal seed data (phase 1)
+/scripts/seed-me.json
+
 # vercel
 .vercel
 

@@ -7,6 +7,7 @@ import {
   formatHHmm,
   fromCompactDateKey,
   isValidTimeZone,
+  isWithinWindow,
   parseHHmm,
   roundToStep,
   toCompactDateKey,
@@ -97,6 +98,14 @@ describe("date keys", () => {
     expect(fromCompactDateKey("20261123")).toBe("2026-11-23");
     expect(() => fromCompactDateKey("20261332")).toThrow();
     expect(() => toCompactDateKey("2026-02-30")).toThrow();
+  });
+
+  it("checks a send window, including across midnight", () => {
+    expect(isWithinWindow(390, 390, 30)).toBe(true);
+    expect(isWithinWindow(419, 390, 30)).toBe(true);
+    expect(isWithinWindow(420, 390, 30)).toBe(false);
+    expect(isWithinWindow(389, 390, 30)).toBe(false);
+    expect(isWithinWindow(5, 1430, 30)).toBe(true);
   });
 
   it("validates time zones", () => {

@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { parseCallback } from "@/lib/callback-data";
+import {
+  formatDayTitle,
+  renderFooter,
+  renderMorningMessage,
+  renderReason,
+  type MorningMessageView,
+} from "./morning-message";
+
+const view: MorningMessageView = {
+  dateKey: "2026-11-24",
+  items: [
+    {
+      slot: 1,
+      startMinute: 7 * 60,
+      minutes: 50,
+      title: "Viết 1 bài Writing Task 2",
+      goalTitle: "Đạt IELTS 7.0",
+      reasonText: "còn 112 ngày · ưu tiên 1",
+      isPartial: false,
+      done: false,
+    },
+    {
+      slot: 2,
+      startMinute: 8 * 60,
+      minutes: 50,
+      title: "Code <Login> & test",
+      goalTitle: "Đồ án",
+      reasonText: "còn 60 ngày · ưu tiên 2",
+      isPartial: true,
+      done: true,
+    },
+  ],
+  habits: [
+    { title: "Đọc sách 20 phút", minute: 21 * 60 },
+    { title: "Uống đủ nước", minute: null },
+  ],
+  footer: "Mình ưu tiên xếp vào giờ tập trung của bạn, mỗi phiên tối đa 50 phút.",
+};
+
+describe("renderMorningMessage", () => {
+  const msg = renderMorningMessage(view);
+
+  it("has the title with weekday and date", () => {
+    expect(formatDayTitle("2026-11-24")).toBe("Thứ ba 24/11");
+    expect(msg.html).toContain("<b>3 việc quan trọng nhất · Thứ ba 24/11</b>");
+  });
+
+  it("shows time, title, goal line, habits and footer", () => {
+    expect(msg.html).toContain("① <b>07:00–07:50</b> · Viết 1 bài Writing Task 2");
+    expect(msg.html).toContain("<i>Đạt IELTS 7.0 · còn 112 ngày · ưu tiên 1</i>");
+    expect(msg.html).toContain("21:00 · Đọc sách 20 phút");
+    expect(msg.html).toContain("Uống đủ nước");
+    expect(msg.html).toContain("mỗi phiên tối đa 50 phút");
+  });
+
+  it("escapes HTML in user text and marks done/partial items", () => {
+    expect(msg.html).toContain("✓ <b>08:00–08:50</b> · <s>Code &lt;Login&gt; &amp; test</s>");
+    expect(msg.html).toContain("làm 50 phút trước");
+  });
+
+  it("builds one button per item with the target action, under 64 bytes", () => {
+    const row = msg.buttons?.[0] ?? [];
+    expect(row.map((b) => b.label)).toEqual(["Xong việc 1", "✓ Việc 2"]);
+    expect(parseCallback(row[0]!.data)).toEqual({
+      kind: "task",
+      dateKey: "2026-11-24",
+      slot: 1,
+      action: "done",
+    });
+    expect(parseCallback(row[1]!.data)?.action).toBe("undo");
+    for (const b of row) expect(new TextEncoder().encode(b.data).length).toBeLessThanOrEqual(64);
+  });
+
+  it("celebrates only when every item is done", () => {
+    expect(msg.html).not.toContain("làm tốt lắm");
+    const all = renderMorningMessage({
+      ...view,
+      items: view.items.map((i) => ({ ...i, done: true })),
+    });
+    expect(all.html).toContain("Xong cả 2 việc rồi");
+  });
+
+  it("has no buttons when nothing is planned", () => {
+    const empty = renderMorningMessage({
+      ...view,
+      items: [],
+      habits: [],
+      footer: "Hôm nay lịch kín.",
+    });
+    expect(empty.buttons).toEqual([]);
+    expect(empty.html).toContain("Hôm nay lịch kín.");
+  });
+});
+
+describe("renderReason / renderFooter", () => {
+  it("only mentions what matters", () => {
+    expect(
+      renderReason({ priority: 1, daysLeft: 60, behindPct: 2, postponeCount: 0, neglected: false }),
+    ).toBe("còn 60 ngày · ưu tiên 1");
+    expect(
+      renderReason({ priority: 2, daysLeft: 5, behindPct: 12, postponeCount: 2, neglected: true }),
+    ).toBe(
+      "còn 5 ngày · ưu tiên 2 · chậm 12% so với kế hoạch · đã hoãn 2 lần · mấy hôm nay chưa đụng tới",
+    );
+  });
+
+  it("explains short days and passed deadlines", () => {
+    const footer = renderFooter(
+      {
+        notes: [
+          { code: "fewer_items", planned: 1, wanted: 3 },
+          { code: "deadline_passed", goalId: "g1" },
+        ],
+        scheduleStyle: "free",
+      },
+      25,
+      { g1: "Chạy 10 km" },
+    );
+    expect(footer).toContain("không đủ chỗ cho 3 việc, mình chỉ xếp 1");
+    expect(footer).toContain('"Chạy 10 km" đã qua hạn chót');
+    expect(footer).toContain("mỗi phiên tối đa 25 phút");
+  });
+});
+
+describe("parseCallback", () => {
+  it("rejects malformed payloads", () => {
+    for (const bad of [
+      "",
+      "t:2026112:1:done",
+      "t:20261124:4:done",
+      "t:20261124:1:drop",
+      "t:20261332:1:done",
+      "x:20261124:1:done",
+    ]) {
+      expect(parseCallback(bad)).toBeNull();
+    }
+  });
+});

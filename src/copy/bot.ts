@@ -6,4 +6,16 @@ export const botCopy = {
     "Mỗi tối mình gửi một tin để bạn chốt ngày.\n\n" +
     "Để bắt đầu, hãy thiết lập trên web rồi gửi mã liên kết cho mình.",
   ping: "Mình vẫn đang chạy. Hiện mình chưa hiểu tin nhắn tự do, bạn dùng các nút trong tin sáng và tin tối nhé.",
+  chatId: (id: string) => `Mã chat của bạn: ${id}`,
+} as const;
+
+/** Short answers shown when a task button is pressed (Telegram shows them as a toast). */
+export const taskCallbackCopy = {
+  done: (slot: number) => `Đã tick việc ${slot}.`,
+  undone: (slot: number) => `Đã bỏ tick việc ${slot}.`,
+  invalid: "Nút này không còn dùng được.",
+  notFound: "Mình không tìm thấy kế hoạch của ngày này.",
+  stale: "Tin này đã cũ. Hãy dùng tin mới nhất nhé.",
+  locked: "Tin sáng đã chốt. Hãy cập nhật ở tin tối.",
+  error: "Có lỗi khi cập nhật. Bạn thử bấm lại sau ít giây nhé.",
 } as const;

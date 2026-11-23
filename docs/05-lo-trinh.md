@@ -48,15 +48,21 @@ Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
 
 ## 4. Giai đoạn 1: Lõi xếp việc và bot gửi tin (Tuần 2 đến 3)
 
+> Kế hoạch thực thi chi tiết và nhật ký: [giaidoan1.md](giaidoan1.md).
+> **Trạng thái (2026-11-23): phần code đã xong.** Đã có 83 test qua, và kiểm tra trên Supabase thật đạt 16/16 bước. Còn các bước cần bạn (👤): deploy, bật cron, nạp dữ liệu, chạy thật 3 ngày.
+
 **Việc cần làm**
-- [ ] Hàm `computeFreeSlots` và kiểm thử (lịch kín, nửa đêm, múi giờ).
-- [ ] Hàm `scoreCandidates`: 4 tiêu chí, quy tắc bảo vệ (không quá 2 việc một mục tiêu, không bỏ quên một mục tiêu quá 3 ngày).
-- [ ] Hàm `fitIntoSlots`: khung giờ tập trung, việc dài hơn khoảng trống, thiếu chỗ thì báo.
-- [ ] Hàm `validatePlan`.
-- [ ] Hàm soạn tin sáng (`copy/`), dùng chung với phần xem trước web sau này.
-- [ ] Endpoint `tick` chạy mỗi phút bằng `pg_cron`, gửi tin sáng đúng giờ theo múi giờ.
-- [ ] Gửi tin sáng thật tới Telegram của bạn từ dữ liệu nhập tay trong DB.
-- [ ] Xử lý callback nút "Xong việc n": bật tắt tick, sửa tin tại chỗ, `answerCallbackQuery`.
+- [x] Hàm `computeFreeSlots` và kiểm thử (lịch kín, nửa đêm, múi giờ).
+- [x] Hàm chọn việc (`selectTasks` trong `scoring.ts`): 4 tiêu chí, quy tắc bảo vệ (không quá 2 việc một mục tiêu, không bỏ quên một mục tiêu quá 3 ngày).
+- [x] Hàm `fitIntoSlots`: khung giờ tập trung, việc dài hơn khoảng trống, thiếu chỗ thì báo.
+- [x] Hàm `validatePlan`.
+- [x] Hàm soạn tin sáng (`copy/`), dùng chung với phần xem trước web sau này.
+- [x] Endpoint `tick` (code xong), gửi tin sáng đúng giờ theo múi giờ.
+- [ ] 👤 Deploy lên Vercel và chuyển bot sang webhook.
+- [ ] 👤 Bật `pg_cron` và `pg_net`, chạy `scripts/sql/schedule-tick.sql`.
+- [ ] 👤 Gửi tin sáng thật tới Telegram của bạn từ dữ liệu trong DB (điền `seed-me.json` rồi chạy `seed-me.ts`).
+- [x] Xử lý callback nút "Xong việc n": bật tắt tick, sửa tin tại chỗ, `answerCallbackQuery` (code xong, đã kiểm tra trên DB thật).
+- [ ] 👤 Chạy thật 3 ngày liên tiếp.
 
 **Hoàn thành khi:** bạn nhận được tin sáng đúng giờ, bấm tick được, giờ xếp việc không đè lên lịch bận. Kiểm thử của `planner` đạt.
 

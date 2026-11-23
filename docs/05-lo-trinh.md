@@ -91,19 +91,21 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 ## 6. Giai đoạn 3: Đưa lộ trình vào: dán danh sách hoặc nhờ AI (Tuần 6)
 
 > Từ 2026-11-23: lộ trình là dữ liệu của người dùng, AI chỉ là một cách để tạo nhanh. Ưu tiên dán danh sách trước, AI sau.
-> Kế hoạch thực thi chi tiết: [giaidoan3.md](giaidoan3.md) (chờ duyệt, 2026-11-23). Việc "chốt nhà cung cấp" bên dưới đã xong ở giai đoạn 2 (hỗ trợ cả 3 kiểu).
+> Kế hoạch thực thi chi tiết và nhật ký: [giaidoan3.md](giaidoan3.md).
+> **Trạng thái (2026-11-23): phần code đã xong và đã deploy.** 162 test qua. Đánh giá lại bằng prompt v2: báo "không đủ thời gian" từ 7/10 (đa số nhầm) xuống 2/10 (đều thật). Còn: 👤 thử trên web bằng key của bạn.
 
 **Việc cần làm**
-- [ ] **Dán danh sách việc** (mỗi dòng một việc, có thể kèm số phút, ví dụ "Viết bài Task 2 - 60p"). Xem trước rồi chọn: Thêm vào cuối, Thay thế, Hủy (theo giao diện trong `02-style-ui-ux.md`).
-- [ ] Lớp `ai/providers`: đã có Claude và OpenAI-compatible từ giai đoạn 0. Cần chốt nhà cung cấp cho người dùng thật.
-- [ ] Hàm tạo lộ trình: đầu vào gồm mục tiêu, hạn chót, trình độ, giờ rảnh mỗi tuần (code tính từ lịch tuần). Đầu ra qua Zod, tạo 2 đến 3 tuần đầu.
-- [ ] Kiểm tra khả thi bằng code: tổng số phút so với giờ rảnh đến hạn chót, báo thẳng nếu thiếu.
-- [ ] Giao diện "Tạo lộ trình bằng AI" và bản xem trước trước khi chấp nhận.
-- [ ] Đưa việc AI tạo vào danh sách việc đã có ở giai đoạn 2 (nhãn "ước tính").
-- [ ] Lưu `roadmap_generations` (phiên bản prompt, kết quả thô, kết quả đã kiểm tra).
-- [ ] Xử lý lỗi nhà cung cấp bằng lời dễ hiểu (key sai, hết hạn mức, quá thời gian).
-- [ ] Chạy lại bộ 10 mục tiêu mẫu để kiểm tra chất lượng sau khi tích hợp.
-- [ ] (Không gấp) Prompt `roadmap.v2` và nới sai số kiểm tra khả thi, theo ghi chú ở `giaidoan0.md` mục 2b.
+- [x] **Dán danh sách việc** (mỗi dòng một việc, có thể kèm số phút, ví dụ "Viết bài Task 2 - 60p"). Xem trước rồi chọn: Thêm vào cuối, Thay thế, Hủy.
+- [x] Lớp `ai/providers`: Claude, OpenAI và cổng riêng (chốt ở giai đoạn 2).
+- [x] Hàm tạo lộ trình: giờ rảnh mỗi tuần **tính từ lịch tuần**, chia 50/30/20 theo ưu tiên. Đầu ra qua Zod, tạo **2 tuần**, biết việc đã có (prompt `roadmap.v2`).
+- [x] Kiểm tra khả thi bằng code, chừa sai số 10%.
+- [x] Giao diện "Tạo lộ trình bằng AI" và bản xem trước trước khi chấp nhận.
+- [x] Đưa việc AI tạo vào danh sách việc (nhãn "ước tính").
+- [x] Lưu `roadmap_generations` cho mọi lần gọi.
+- [x] Xử lý lỗi nhà cung cấp bằng lời dễ hiểu (thêm `no_key`, `no_profile`).
+- [x] Chạy lại bộ 10 mục tiêu mẫu (nhật ký giaidoan3.md mục 9).
+- [x] Prompt `roadmap.v2` và nới sai số kiểm tra khả thi.
+- [ ] 👤 Chủ dự án thử trên web: dán một danh sách thật, tạo lộ trình AI cho 1 đến 2 mục tiêu.
 
 **Hoàn thành khi:** người dùng đưa được lộ trình vào bằng cách dán hoặc bấm "Tạo bằng AI", sửa danh sách, và hôm sau tin sáng lấy việc đầu danh sách. Việc đẩy lên đầu làm tin sáng đổi theo.
 

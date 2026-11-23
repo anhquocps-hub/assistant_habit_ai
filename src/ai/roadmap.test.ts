@@ -112,6 +112,19 @@ describe("generateRoadmap", () => {
     expect(provider.calls).toBe(2);
   });
 
+  it("respects a lower maxAttempts (the web uses 2)", async () => {
+    const bad = {
+      ok: true,
+      data: { tasks: [], later_phases: [], assumptions: [] },
+      raw: {},
+      model: "fake",
+      usage,
+    };
+    const provider = fakeProvider([bad as GenerateResult<unknown>]);
+    await generateRoadmap(provider, input, { maxAttempts: 2 });
+    expect(provider.calls).toBe(2);
+  });
+
   it("does not retry on an invalid key", async () => {
     const provider = fakeProvider([{ ok: false, error: "invalid_key", model: "fake" }]);
     const r = await generateRoadmap(provider, input);

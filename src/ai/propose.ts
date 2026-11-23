@@ -93,14 +93,15 @@ export async function proposeRoadmap(args: {
   };
 
   let provider = args.provider;
-  let result: RoadmapResult = await generateRoadmap(provider, input);
+  // Web requests must finish in time: 2 tries on the main provider, 1 on the fallback.
+  let result: RoadmapResult = await generateRoadmap(provider, input, { maxAttempts: 2 });
   if (
     !result.ok &&
     args.fallbackProvider &&
     (result.error === "unknown" || result.error === "schema_invalid")
   ) {
     provider = args.fallbackProvider;
-    result = await generateRoadmap(provider, input);
+    result = await generateRoadmap(provider, input, { maxAttempts: 1 });
   }
 
   const record: GenerationRecord = {

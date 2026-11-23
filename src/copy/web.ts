@@ -124,7 +124,8 @@ export const webCopy = {
     generate: "Tạo lộ trình bằng AI",
     generateMore: "Tạo tiếp 2 tuần",
     noKey: "Thêm API key ở bước 4 để dùng AI",
-    loading: "Đang tạo lộ trình… thường mất 30 đến 60 giây.",
+    loading:
+      "Đang tạo lộ trình… thường mất 30 đến 60 giây, cổng chậm có thể lâu hơn. Bạn cứ để trang mở.",
     cancel: "Hủy",
     cost: "Mỗi lần tạo tính phí vào tài khoản model của bạn.",
     resultTitle: (n: number) => `AI đề xuất ${n} việc cho 2 tuần tới`,

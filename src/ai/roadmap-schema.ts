@@ -28,7 +28,8 @@ export const RoadmapSchema = z.object({
   tasks: z
     .array(
       z.object({
-        title: z.string().trim().min(3).max(200),
+        // Same limit as a task title in the list (setup-schemas TaskSchema): 200 rejected good tasks.
+        title: z.string().trim().min(3).max(300),
         minutes: z.number().int().min(5).max(240),
         week: z.number().int().min(1).max(3),
       }),

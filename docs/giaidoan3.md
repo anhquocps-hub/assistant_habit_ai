@@ -1,6 +1,6 @@
 # Giai đoạn 3: Đưa lộ trình vào: dán danh sách hoặc nhờ AI
 
-> Trạng thái: **ĐANG LÀM. Đã duyệt ngày 2026-11-23** (câu trả lời ở cuối mục 8). Kế hoạch gốc: mục 6 của [05-lo-trinh.md](05-lo-trinh.md).
+> Trạng thái: **PHẦN CODE ĐÃ XONG (2026-11-23)**, chờ chủ dự án thử trên web (mục 5). Câu trả lời ở cuối mục 8, nhật ký ở mục 9. Kế hoạch gốc: mục 6 của [05-lo-trinh.md](05-lo-trinh.md).
 > Thời gian dự kiến: khoảng 1,5 tuần, 18 giờ làm. Khi bắt đầu, nhật ký ghi ở **mục 9** cuối file.
 
 ## 1. Mục tiêu
@@ -171,4 +171,57 @@ scripts/eval-roadmap.ts            đi qua đường code của web
 
 ## 9. Nhật ký thực hiện
 
-*(Chưa bắt đầu.)*
+### 2026-11-23: đợt 1, dán danh sách (commit `39045b3`)
+- `src/lib/task-list-parser.ts` và 17 test. Đọc được:
+  - Gạch đầu dòng, đánh số, ô `[ ]` và `[x]` (tức đã xong), bỏ qua tiêu đề Markdown và dòng gạch ngang.
+  - Hàng dán từ bảng tính (ngăn bằng tab).
+  - Số phút viết dạng `60p`, `60 phút`, `45'`, `45 min`, `(30p)`, `- 60p`, `1h30`, `1 giờ 15`, `2 tiếng`, `1.5h`, làm tròn 5 phút, chỉ nhận từ 5 đến 600.
+  - Không nhầm "Task 2", "5 km", "20 trang" thành số phút.
+- `ImportBox` trong màn danh sách việc:
+  - Số phút mặc định bằng độ dài phiên. Xem trước 8 việc đầu kèm số dòng bị bỏ qua.
+  - Thêm vào cuối, Thay thế (có popup nếu sẽ mất việc đã xong), Hủy.
+- Cờ `tasks.is_estimate` được mang qua đọc và lưu, hiện nhãn "ước tính". Sửa số phút thì nhãn mất.
+- Sự cố: phiên làm việc bị ngắt giữa lúc kiểm tra. Chạy lại thì mọi thứ đều qua. Trong lúc đó `fix_ui.md` và các ảnh bị xóa khỏi thư mục; chủ dự án xác nhận là chủ ý dọn, nên giữ `fix-ui-plan.md` (commit `ee2784e`).
+
+### 2026-11-23: đợt 2, tạo lộ trình bằng AI (commit `74cd51d` và sửa thời gian chờ)
+- **Prompt `roadmap.v2`** (`prompts/roadmap.v2.ts`, v1 vẫn giữ):
+  - Nhận tối đa 20 việc đã có (10 việc đã xong gần nhất cộng các việc chưa làm từ đầu danh sách) để tạo phần tiếp theo.
+  - Số phút thật, tròn 5. Các giai đoạn sau ghi số phút **cần**.
+  - Ghi chú của người dùng được rào lại như dữ liệu (tối đa 1000 ký tự).
+- **`planner/weekly-capacity.ts`**: tổng giờ rảnh 7 ngày tính từ lịch thật (có tính lịch lặp 2 hoặc 3 tuần), chia 50/30/20 theo ưu tiên (5:3 khi có 2 mục tiêu, 100% khi có 1). Mục tiêu đang chờ được tính như mục tiêu cuối.
+- **Kiểm tra khả thi:** chỉ báo `insufficient` khi vượt **10%**.
+- **`ai/propose.ts`**: phần lõi, test bằng model giả. Với cổng riêng, nếu `json_schema` thất bại thì thử lại 1 lần bằng `json_object`.
+- **`generateRoadmapAction`** (`setup/ai-actions.ts`):
+  - Kiểm tra mục tiêu thuộc về người dùng. Chưa có key thì trả `no_key`, chưa lưu hồ sơ thì trả `no_profile`.
+  - Giải mã key chỉ trong lúc gọi.
+  - **Mọi lần gọi đều ghi vào `roadmap_generations`**. Log chỉ có id, thời gian và kết quả, không có nội dung hay key.
+  - Không giới hạn số lần (quyết định 3).
+- **`AiBox`**:
+  - Ô ghi chú, ba chấm chờ có nút Hủy (bỏ kết quả đến sau).
+  - Bản đề xuất theo tuần, có nhãn "ước tính", các giai đoạn sau, giả định, banner hơi sát hoặc không đủ thời gian.
+  - Thêm vào cuối, Thay thế, Bỏ.
+  - Chưa có key thì hiện nút chuyển sang bước 4. Mục tiêu chưa lưu thì tự lưu bước 2 trước.
+- **Kiểm tra trên DB thật** (`smoke-setup.ts`) thêm 6 bước: lưu cờ "ước tính", thứ hạng mục tiêu, người khác không đọc được mục tiêu, đọc key, tính giờ rảnh từ lịch thật, ghi lịch sử. Tất cả đạt.
+
+### 2026-11-23: đánh giá lại bằng `roadmap.v2` (C1)
+Chạy `npm run eval:roadmap` trên 10 mục tiêu mẫu, cổng modelapi.vn, model `gpt-6.2-sol`. Kết quả ở `eval-results/2026-11-23T13-35-37-119Z/`.
+
+| | v1 (giai đoạn 0) | v2 |
+|---|---|---|
+| Ra kết quả đúng định dạng | 10/10 | 10/10 (aws cần gọi lại 1 lần) |
+| Cảnh báo chất lượng tự động | 0 | 0 |
+| Báo "không đủ thời gian" | 7/10, đa số báo nhầm (lệch 1 đến 10%) | **2/10, đều là thật**: IELTS cần 1,36 lần số giờ có, JLPT cần 1,65 lần |
+| Số phút mỗi việc | có số lẻ kiểu 117, 31 phút để ép cho vừa tuần | tròn 5, từ 25 đến 100 phút |
+| Thời gian mỗi lần | 22 đến 53 giây | 19 đến 62 giây, riêng **aws 229 giây** |
+
+**Sự cố aws và cách sửa:**
+- Lần gọi đầu bị loại vì một tên việc dài hơn 200 ký tự, và cổng mất hơn 100 giây cho mỗi lần.
+- Đã nới giới hạn tên việc từ AI lên **300** ký tự (bằng giới hạn của danh sách việc).
+- Web chỉ thử **2 lần** (thêm 1 lần dự phòng `json_object` nếu là cổng riêng).
+- `maxDuration` của `/setup` nâng lên **300 giây**.
+- Câu báo đang chờ nói rõ "cổng chậm có thể lâu hơn".
+
+**C2 (prompt v2):** đã làm theo quyết định 5; đánh giá cho thấy v2 tốt hơn v1 nên không cần v3.
+
+**Kiểm tra cuối:** 162/162 test, lint, typecheck, build qua.
+**Chưa kiểm tra được:** gọi AI thật qua web với key của chủ dự án (cần đăng nhập). Xem mục 5.

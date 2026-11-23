@@ -35,6 +35,12 @@
 
 **Lý do:** lõi sản phẩm là nhắc việc. AI là đường tắt tùy chọn, người dùng luôn kiểm soát danh sách.
 
+**Bổ sung sau khi đánh giá (cùng ngày):**
+- Kiểm tra khả thi chỉ báo "không đủ thời gian" khi vượt **10%**.
+- Web chỉ thử gọi AI **2 lần** (cộng 1 lần dự phòng `json_object` với cổng riêng).
+- `/setup` cho phép tối đa **300 giây** mỗi request, vì có lần cổng mất khoảng 230 giây.
+- Tên việc từ AI được dài tới **300** ký tự.
+
 ## 2026-11-23 · Đợt sửa UI 1
 
 **Bối cảnh:** chủ dự án thử trang thiết lập và ghi 16 góp ý trong `fix_ui.md`. Kế hoạch và nhật ký ở `fix-ui-plan.md`.

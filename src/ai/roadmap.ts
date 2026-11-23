@@ -49,6 +49,8 @@ export type RoadmapResult =
 
 export interface GenerateRoadmapOptions {
   effort?: "low" | "medium" | "high";
+  /** Override ROADMAP_MAX_ATTEMPTS (the web uses 2 to stay within the request time limit). */
+  maxAttempts?: number;
 }
 
 /**
@@ -68,7 +70,8 @@ export async function generateRoadmap(
   let lastError: LlmErrorKind = "unknown";
   let model = provider.model;
 
-  for (let i = 0; i < ROADMAP_MAX_ATTEMPTS; i++) {
+  const maxAttempts = options.maxAttempts ?? ROADMAP_MAX_ATTEMPTS;
+  for (let i = 0; i < maxAttempts; i++) {
     const result = await provider.generate({
       system: ROADMAP_SYSTEM_PROMPT,
       user,

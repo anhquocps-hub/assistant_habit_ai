@@ -17,10 +17,17 @@ async function main() {
     const dateKey =
       day ?? new Intl.DateTimeFormat("en-CA", { timeZone: user.time_zone }).format(new Date());
     const [plan] = await sql`
-      select id, status, morning_message_id, morning_sent_at, updated_at
+      select id, status, morning_message_id, morning_sent_at, evening_message_id, evening_sent_at
       from daily_plans where user_id = ${user.id} and day = ${dateKey}`;
     if (!plan) return console.log(`Không có kế hoạch ngày ${dateKey}.`);
-    console.log(`Kế hoạch ${dateKey}: ${plan.status}, message_id ${plan.morning_message_id}`);
+    console.log(
+      `Kế hoạch ${dateKey}: ${plan.status} · tin sáng ${plan.morning_message_id ?? "-"} · ` +
+        `tin tối ${plan.evening_message_id ?? "-"}${plan.evening_sent_at ? " (tin sáng đã khóa)" : ""}`,
+    );
+    const logs = await sql`
+      select h.title, l.status from habit_logs l join habits h on h.id = l.habit_id
+      where l.user_id = ${user.id} and l.day = ${dateKey} order by h.position`;
+    for (const l of logs) console.log(`  thói quen: ${l.status.padEnd(7)} · ${l.title}`);
     const items = await sql`
       select pi.slot, pi.status, pi.minutes, pi.updated_at, t.title, t.estimated_minutes, t.remaining_minutes, t.status as task_status
       from plan_items pi join tasks t on t.id = pi.task_id

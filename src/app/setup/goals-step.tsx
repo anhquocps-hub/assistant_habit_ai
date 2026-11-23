@@ -361,7 +361,7 @@ function Roadmap({
   colorIndex: number;
   onOpen: () => void;
 }) {
-  const live = goal.tasks.filter((x) => x.title.trim());
+  const live = goal.tasks.filter((x) => x.title.trim() && !x.dropped);
   const doneCount = live.filter((x) => x.done).length;
   const next = live.find((x) => !x.done);
   return (
@@ -391,7 +391,7 @@ function TaskList({
   onGoToKeys,
   saveGoal,
   colorIndex,
-  onChange,
+  onChange: setTasks,
   onBack,
 }: {
   goal: GoalDraft;
@@ -405,7 +405,12 @@ function TaskList({
 }) {
   const [draft, setDraft] = useState("");
   const [draftMinutes, setDraftMinutes] = useState(50);
-  const tasks = goal.tasks;
+  // Tasks dropped with the evening "Bỏ" button sit apart, after the list, until restored.
+  const tasks = goal.tasks.filter((x) => !x.dropped);
+  const dropped = goal.tasks.filter((x) => x.dropped);
+  const onChange = (list: TaskDraft[]) => setTasks([...list, ...dropped]);
+  const restore = (key: string) =>
+    setTasks([...tasks, ...dropped.map((x) => (x.key === key ? { ...x, dropped: false } : x))]);
   const nextIdx = tasks.findIndex((x) => !x.done && x.title.trim());
   const doneCount = tasks.filter((x) => x.done).length;
 
@@ -525,6 +530,25 @@ function TaskList({
           </li>
         ))}
       </ol>
+
+      {dropped.length > 0 && (
+        <details className="dropped">
+          <summary>{tt.dropped(dropped.length)}</summary>
+          <p className="hint">{tt.droppedHint}</p>
+          <ul>
+            {dropped.map((x) => (
+              <li key={x.key}>
+                <span>
+                  {x.title} · {x.minutes} {tt.minutes}
+                </span>
+                <button className="btn small ghost" type="button" onClick={() => restore(x.key)}>
+                  {tt.restore}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <div className="addrow">
         <input

@@ -1,18 +1,19 @@
 /**
  * Smoke test of the real DB queries (src/db/plan-repo.ts) against DATABASE_URL.
- * Creates a temporary user, runs plan -> save -> tick -> untick -> render, then deletes it.
- * Sends nothing to Telegram.
+ * Creates a temporary user, runs a whole day (plan, tick, evening, habits, postpone, drop,
+ * close), then deletes it. Sends nothing to Telegram.
  *
  *   npx tsx scripts/smoke-db.ts
  */
 import { randomUUID } from "node:crypto";
 import { config } from "dotenv";
 import { eq } from "drizzle-orm";
+import { renderEveningMessage } from "../src/copy/evening-message";
 import { renderFooter, renderMorningMessage, renderReason } from "../src/copy/morning-message";
 import { getDb } from "../src/db/client";
 import { createPlanRepo } from "../src/db/plan-repo";
 import { blocks, goals, habits, profiles, tasks, users } from "../src/db/schema";
-import { parseHHmm, toDateKey, zonedToInstant } from "../src/lib/time";
+import { addDaysToDateKey, parseHHmm, toDateKey, zonedToInstant } from "../src/lib/time";
 import { buildDailyPlan } from "../src/planner/build";
 
 config({ path: [".env.local", ".env"], quiet: true });
@@ -140,15 +141,18 @@ async function main() {
     );
 
     const item = plan.items[0]!;
-    const before = (await db.select().from(tasks).where(eq(tasks.id, item.taskId)))[0]!
-      .remainingMinutes;
-    check((await repo.setItemDone(planId!, item.slot, true)) === "changed", "setItemDone: tick");
+    const taskRow = async (id = item.taskId) =>
+      (await db.select().from(tasks).where(eq(tasks.id, id)))[0]!;
+    const before = (await taskRow()).remainingMinutes;
     check(
-      (await repo.setItemDone(planId!, item.slot, true)) === "unchanged",
-      "setItemDone: tick lần hai không đổi gì",
+      (await repo.setItemStatus(planId!, item.slot, "done")) === "changed",
+      "setItemStatus: tick",
     );
-    const afterTick = (await db.select().from(tasks).where(eq(tasks.id, item.taskId)))[0]!
-      .remainingMinutes;
+    check(
+      (await repo.setItemStatus(planId!, item.slot, "done")) === "unchanged",
+      "setItemStatus: tick lần hai không đổi gì",
+    );
+    const afterTick = (await taskRow()).remainingMinutes;
     check(
       afterTick === Math.max(0, before - item.minutes),
       `remaining_minutes giảm ${before} → ${afterTick}`,
@@ -161,18 +165,100 @@ async function main() {
       "loadMorningView: việc đã tick hiện là xong",
     );
     check(html.includes("Đọc sách"), "loadMorningView: có thói quen hôm nay");
+    check(!view.locked, "loadMorningView: tin sáng chưa khóa");
 
     check(
-      (await repo.setItemDone(planId!, item.slot, false)) === "changed",
-      "setItemDone: bỏ tick",
+      (await repo.setItemStatus(planId!, item.slot, "pending")) === "changed",
+      "setItemStatus: bỏ tick",
     );
-    const afterUndo = (await db.select().from(tasks).where(eq(tasks.id, item.taskId)))[0]!
-      .remainingMinutes;
-    check(afterUndo === before, "remaining_minutes trả về như cũ");
+    check((await taskRow()).remainingMinutes === before, "remaining_minutes trả về như cũ");
+    if (plan.items.length < 3) {
+      check(
+        (await repo.setItemStatus(planId!, 3, "done")) === "not_found",
+        "setItemStatus: việc không có trong kế hoạch",
+      );
+    }
+
+    // ---- Evening (phase 4)
+    const evening = zonedToInstant(today, parseHHmm("21:40"), TZ);
     check(
-      (await repo.setItemDone(planId!, 3, true)) ===
-        (plan.items.length < 3 ? "not_found" : "changed"),
-      "setItemDone: việc không có trong kế hoạch",
+      (await repo.findUsersDueForEvening(evening, 30)).some(
+        (u) => u.planId === planId && u.morningMessageId === "4242",
+      ),
+      "findUsersDueForEvening: đến giờ tin tối thì có",
+    );
+    check(await repo.claimEvening(planId!, evening), "claimEvening: lần đầu được");
+    check(!(await repo.claimEvening(planId!, evening)), "claimEvening: lần hai bị chặn");
+    check(
+      (await repo.findPlanByChatAndDay(chatId, today))?.morningLocked === true,
+      "tin sáng tính là đã khóa",
+    );
+    check(
+      !(await repo.findUsersDueForEvening(evening, 30)).some((u) => u.planId === planId),
+      "findUsersDueForEvening: đã gửi thì không còn",
+    );
+
+    const day = await repo.loadDayHabits(userId, today);
+    check(
+      day.eveningMinute === parseHHmm("21:30") && day.habits.length === 1,
+      "loadDayHabits: giờ tin tối và thói quen hôm nay",
+    );
+    await repo.ensureHabitLogs(userId, today, [day.habits[0]!.habitId]);
+    await repo.ensureHabitLogs(userId, today, [day.habits[0]!.habitId]);
+    const logId = (await repo.loadDayHabits(userId, today)).habits[0]!.logId;
+    check(logId, "ensureHabitLogs: tạo dòng nhật ký, gọi hai lần không lỗi");
+    check((await repo.findHabitLog(chatId, logId!))?.dateKey === today, "findHabitLog: đúng chủ");
+    check(
+      (await repo.findHabitLog("someone-else", logId!)) === null,
+      "findHabitLog: người lạ không thấy",
+    );
+    check((await repo.setHabitLog(logId!, true)) === "changed", "setHabitLog: tick");
+    check((await repo.setHabitLog(logId!, true)) === "unchanged", "setHabitLog: tick lần hai");
+
+    await repo.setEveningMessage(planId!, "4343");
+    await repo.setItemStatus(planId!, item.slot, "postponed");
+    await repo.setItemStatus(planId!, item.slot, "done");
+    await repo.setItemStatus(planId!, item.slot, "postponed");
+    check((await taskRow()).postponeCount === 1, "postpone_count = 1 sau Hoãn → Xong → Hoãn");
+    check((await taskRow()).remainingMinutes === before, "Hoãn không trừ phút");
+
+    const other = plan.items[1];
+    if (other) {
+      await repo.setItemStatus(planId!, other.slot, "dropped");
+      check((await taskRow(other.taskId)).status === "dropped", "Bỏ: task chuyển sang dropped");
+      const replanned = await repo.loadPlannerInput(userId, today, TZ);
+      check(
+        !replanned.input.goals.some((g) => g.pendingTasks.some((t) => t.id === other.taskId)),
+        "Bỏ: việc không được xếp lại",
+      );
+    }
+    const evHtml = renderEveningMessage(await repo.loadEveningView(planId!)).html;
+    check(
+      evHtml.includes("Hoãn sang mai") && evHtml.includes("✓ Đọc sách"),
+      "loadEveningView: thẻ trạng thái và thói quen đã tick",
+    );
+
+    // ---- Closing the day next morning
+    const tomorrow = addDaysToDateKey(today, 1);
+    check(
+      !(await repo.findPlansToClose(zonedToInstant(tomorrow, parseHHmm("06:00"), TZ), 30)).some(
+        (p) => p.planId === planId,
+      ),
+      "findPlansToClose: trước giờ tin sáng hôm sau thì chưa chốt",
+    );
+    check(
+      (await repo.findPlansToClose(zonedToInstant(tomorrow, parseHHmm("07:05"), TZ), 30)).some(
+        (p) => p.planId === planId && p.eveningMessageId === "4343",
+      ),
+      "findPlansToClose: qua khung giờ tin sáng thì chốt",
+    );
+    check(await repo.closePlan(planId!), "closePlan");
+    check(!(await repo.closePlan(planId!)), "closePlan: lần hai không làm gì");
+    const closed = await repo.loadEveningView(planId!);
+    check(closed.locked, "tin tối đã khóa");
+    check(
+      closed.items.every((i) => i.status !== "pending"),
+      `không còn pending: ${closed.items.map((i) => i.status).join(", ")}`,
     );
 
     console.log("\nTẤT CẢ ĐẠT.");

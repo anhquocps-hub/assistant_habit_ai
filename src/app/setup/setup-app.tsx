@@ -86,7 +86,7 @@ function SetupInner({
         title: g.title,
         deadline: g.deadline,
         currentLevel: g.currentLevel,
-        taskCount: g.tasks.length,
+        taskCount: g.tasks.filter((x) => !x.dropped).length,
       })),
     blockCount: state.blocks.length,
     habitCount: state.habits.length,
@@ -153,6 +153,7 @@ function SetupInner({
               estimatedMinutes: x.minutes,
               done: x.done,
               isEstimate: x.isEstimate,
+              dropped: x.dropped ?? false,
             })),
           ]),
         ),
@@ -327,6 +328,7 @@ function SetupInner({
           viewDay={viewDay}
           setViewDay={setViewDay}
           view={preview.view}
+          evening={preview.evening}
           colors={goalIndexBySlot(preview)}
         />
       </div>

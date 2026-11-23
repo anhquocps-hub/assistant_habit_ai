@@ -1,8 +1,14 @@
 /** Drizzle implementation of PlanRepo. Every query filters by user (docs/03 §7). */
-import { and, asc, eq, inArray, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
-import type { DueUser, PlanRepo, PlanRef } from "@/bot/plan-repo";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
+import { shouldCloseDay } from "@/bot/close-day";
+import { transitionTask } from "@/bot/item-transition";
+import type { EveningDue, PlanRef, PlanRepo, PlanToClose, DueUser } from "@/bot/plan-repo";
+import type { EveningMessageView } from "@/copy/evening-message";
 import type { MorningMessageView } from "@/copy/morning-message";
+import type { Slot } from "@/lib/callback-data";
+import type { DayHabit } from "@/lib/habits";
 import {
+  addDaysToDateKey,
   daysBetween,
   isWithinWindow,
   toDateKey,
@@ -13,12 +19,22 @@ import {
 import { SESSION_BREAK_MINUTES } from "@/planner/fit";
 import type { PlannerGoal, SessionMinutes } from "@/planner/types";
 import type { getDb } from "./client";
-import { blocks, dailyPlans, goals, habits, planItems, profiles, tasks, users } from "./schema";
+import {
+  blocks,
+  dailyPlans,
+  goals,
+  habitLogs,
+  habits,
+  planItems,
+  profiles,
+  tasks,
+  users,
+} from "./schema";
 
 type Db = ReturnType<typeof getDb>;
 
 export function createPlanRepo(db: Db): PlanRepo {
-  return {
+  const repo: PlanRepo = {
     async findUsersDueForMorning(now, windowMinutes) {
       const rows = await db
         .select({
@@ -201,15 +217,28 @@ export function createPlanRepo(db: Db): PlanRepo {
           userId: dailyPlans.userId,
           status: dailyPlans.status,
           morningMessageId: dailyPlans.morningMessageId,
+          eveningMessageId: dailyPlans.eveningMessageId,
+          eveningSentAt: dailyPlans.eveningSentAt,
         })
         .from(dailyPlans)
         .innerJoin(users, eq(users.id, dailyPlans.userId))
         .where(and(eq(users.telegramChatId, chatId), eq(dailyPlans.day, dateKey)))
         .limit(1);
-      return (row as PlanRef | undefined) ?? null;
+      if (!row) return null;
+      const { eveningSentAt, ...rest } = row;
+      return { ...rest, morningLocked: eveningSentAt != null } satisfies PlanRef;
     },
 
-    async setItemDone(planId, slot, done) {
+    async hasPlan(userId, dateKey) {
+      const rows = await db
+        .select({ id: dailyPlans.id })
+        .from(dailyPlans)
+        .where(and(eq(dailyPlans.userId, userId), eq(dailyPlans.day, dateKey)))
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async setItemStatus(planId, slot, target) {
       return db.transaction(async (tx) => {
         // Row locks keep two quick presses from both applying.
         const [item] = await tx
@@ -218,8 +247,6 @@ export function createPlanRepo(db: Db): PlanRepo {
           .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.slot, slot)))
           .for("update");
         if (!item) return "not_found";
-
-        const target = done ? "done" : "pending";
         if (item.status === target) return "unchanged";
 
         const [task] = await tx
@@ -229,17 +256,251 @@ export function createPlanRepo(db: Db): PlanRepo {
           .for("update");
         if (!task) return "not_found";
 
-        // Decision #9: a done (possibly time-boxed) item takes its minutes off the task.
-        const remaining = done
-          ? Math.max(0, task.remainingMinutes - item.minutes)
-          : Math.min(task.estimatedMinutes, task.remainingMinutes + item.minutes);
-
+        const next = transitionTask(task, item.minutes, item.status, target);
         await tx.update(planItems).set({ status: target }).where(eq(planItems.id, item.id));
         await tx
           .update(tasks)
-          .set({ remainingMinutes: remaining, status: remaining === 0 ? "done" : "pending" })
+          .set({
+            remainingMinutes: next.remainingMinutes,
+            postponeCount: next.postponeCount,
+            status: next.status,
+          })
           .where(eq(tasks.id, task.id));
         return "changed";
+      });
+    },
+
+    async findUsersDueForEvening(now, windowMinutes) {
+      const rows = await db
+        .select({
+          userId: users.id,
+          chatId: users.telegramChatId,
+          timeZone: users.timeZone,
+          eveningMinute: profiles.eveningMessageMinute,
+        })
+        .from(users)
+        .innerJoin(profiles, eq(profiles.userId, users.id))
+        .where(isNotNull(users.telegramChatId));
+
+      const due: EveningDue[] = [];
+      for (const r of rows) {
+        if (!isWithinWindow(toMinuteOfDay(now, r.timeZone), r.eveningMinute, windowMinutes))
+          continue;
+        const dateKey = toDateKey(now, r.timeZone);
+        const [plan] = await db
+          .select({ id: dailyPlans.id, morningMessageId: dailyPlans.morningMessageId })
+          .from(dailyPlans)
+          .where(
+            and(
+              eq(dailyPlans.userId, r.userId),
+              eq(dailyPlans.day, dateKey),
+              eq(dailyPlans.status, "sent"),
+              isNull(dailyPlans.eveningSentAt),
+            ),
+          )
+          .limit(1);
+        if (plan) {
+          due.push({
+            userId: r.userId,
+            chatId: r.chatId!,
+            dateKey,
+            planId: plan.id,
+            morningMessageId: plan.morningMessageId,
+          });
+        }
+      }
+      return due;
+    },
+
+    async claimEvening(planId, now) {
+      const rows = await db
+        .update(dailyPlans)
+        .set({ eveningSentAt: now })
+        .where(
+          and(
+            eq(dailyPlans.id, planId),
+            eq(dailyPlans.status, "sent"),
+            isNull(dailyPlans.eveningSentAt),
+          ),
+        )
+        .returning({ id: dailyPlans.id });
+      return rows.length > 0;
+    },
+
+    async releaseEvening(planId) {
+      await db
+        .update(dailyPlans)
+        .set({ eveningSentAt: null, eveningMessageId: null })
+        .where(eq(dailyPlans.id, planId));
+    },
+
+    async setEveningMessage(planId, messageId) {
+      await db
+        .update(dailyPlans)
+        .set({ eveningMessageId: messageId })
+        .where(eq(dailyPlans.id, planId));
+    },
+
+    async loadEveningView(planId): Promise<EveningMessageView> {
+      const [plan] = await db.select().from(dailyPlans).where(eq(dailyPlans.id, planId));
+      if (!plan) throw new Error("plan not found");
+      const [itemRows, day] = await Promise.all([
+        loadItems(planId, plan.userId),
+        repo.loadDayHabits(plan.userId, plan.day),
+      ]);
+      return {
+        dateKey: plan.day,
+        items: itemRows.map((r) => ({
+          slot: r.slot as Slot,
+          startMinute: r.startMinute,
+          spanMinutes: spanOf(r),
+          title: r.title,
+          goalTitle: r.goalTitle,
+          status: r.status,
+        })),
+        habits: day.habits,
+        eveningMinute: day.eveningMinute,
+        locked: plan.status === "closed",
+      };
+    },
+
+    async loadDayHabits(userId, dateKey) {
+      const weekday = weekdayOfDateKey(dateKey);
+      const [[profile], rows] = await Promise.all([
+        db
+          .select({ eveningMinute: profiles.eveningMessageMinute })
+          .from(profiles)
+          .where(eq(profiles.userId, userId)),
+        db
+          .select({
+            habitId: habits.id,
+            title: habits.title,
+            minute: habits.minute,
+            chainKey: habits.chainKey,
+            logId: habitLogs.id,
+            logStatus: habitLogs.status,
+          })
+          .from(habits)
+          .leftJoin(habitLogs, and(eq(habitLogs.habitId, habits.id), eq(habitLogs.day, dateKey)))
+          .where(
+            and(
+              eq(habits.userId, userId),
+              eq(habits.status, "active"),
+              isNull(habits.deletedAt),
+              sql`${weekday} = any(${habits.weekdays})`,
+            ),
+          )
+          .orderBy(asc(habits.position)),
+      ]);
+      if (!profile) throw new Error("profile not found");
+      return {
+        eveningMinute: profile.eveningMinute,
+        habits: rows.map((r): DayHabit => ({
+          habitId: r.habitId,
+          title: r.title,
+          minute: r.minute,
+          chainKey: r.chainKey,
+          logId: r.logId,
+          done: r.logStatus === "done",
+        })),
+      };
+    },
+
+    async ensureHabitLogs(userId, dateKey, habitIds) {
+      if (habitIds.length === 0) return;
+      await db
+        .insert(habitLogs)
+        .values(habitIds.map((habitId) => ({ userId, habitId, day: dateKey })))
+        .onConflictDoNothing({ target: [habitLogs.habitId, habitLogs.day] });
+    },
+
+    async findHabitLog(chatId, logId) {
+      const [row] = await db
+        .select({ logId: habitLogs.id, userId: habitLogs.userId, dateKey: habitLogs.day })
+        .from(habitLogs)
+        .innerJoin(users, eq(users.id, habitLogs.userId))
+        .where(and(eq(users.telegramChatId, chatId), eq(habitLogs.id, logId)))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async setHabitLog(logId, done) {
+      const target = done ? "done" : "unknown";
+      const changed = await db
+        .update(habitLogs)
+        .set({ status: target })
+        .where(and(eq(habitLogs.id, logId), ne(habitLogs.status, target)))
+        .returning({ id: habitLogs.id });
+      if (changed.length > 0) return "changed";
+      const exists = await db
+        .select({ id: habitLogs.id })
+        .from(habitLogs)
+        .where(eq(habitLogs.id, logId));
+      return exists.length > 0 ? "unchanged" : "not_found";
+    },
+
+    async findPlansToClose(now, morningWindowMinutes) {
+      const rows = await db
+        .select({
+          planId: dailyPlans.id,
+          userId: dailyPlans.userId,
+          dateKey: dailyPlans.day,
+          morningMessageId: dailyPlans.morningMessageId,
+          eveningMessageId: dailyPlans.eveningMessageId,
+          eveningSentAt: dailyPlans.eveningSentAt,
+          chatId: users.telegramChatId,
+          timeZone: users.timeZone,
+          morningMinute: profiles.morningMessageMinute,
+        })
+        .from(dailyPlans)
+        .innerJoin(users, eq(users.id, dailyPlans.userId))
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(dailyPlans.status, "sent"));
+
+      const out: PlanToClose[] = [];
+      for (const r of rows) {
+        const today = toDateKey(now, r.timeZone);
+        if (r.dateKey >= today) continue;
+        const [todayPlan] = await db
+          .select({ morningSentAt: dailyPlans.morningSentAt })
+          .from(dailyPlans)
+          .where(and(eq(dailyPlans.userId, r.userId), eq(dailyPlans.day, today)))
+          .limit(1);
+        const close = shouldCloseDay({
+          planDay: r.dateKey,
+          today,
+          nowMinute: toMinuteOfDay(now, r.timeZone),
+          morningMinute: r.morningMinute,
+          todayMorningSent: todayPlan?.morningSentAt != null,
+          windowMinutes: morningWindowMinutes,
+        });
+        if (!close) continue;
+        out.push({
+          planId: r.planId,
+          chatId: r.chatId,
+          dateKey: r.dateKey,
+          morningMessageId: r.morningMessageId,
+          eveningMessageId: r.eveningMessageId,
+          eveningSent: r.eveningSentAt != null,
+        });
+      }
+      return out;
+    },
+
+    async closePlan(planId) {
+      return db.transaction(async (tx) => {
+        const closed = await tx
+          .update(dailyPlans)
+          .set({ status: "closed" })
+          .where(and(eq(dailyPlans.id, planId), eq(dailyPlans.status, "sent")))
+          .returning({ id: dailyPlans.id });
+        if (closed.length === 0) return false;
+        // Never "dropped": a press nobody made is "unknown" (docs/01 §8).
+        await tx
+          .update(planItems)
+          .set({ status: "unknown" })
+          .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.status, "pending")));
+        return true;
       });
     },
 
@@ -247,26 +508,11 @@ export function createPlanRepo(db: Db): PlanRepo {
       const [plan] = await db.select().from(dailyPlans).where(eq(dailyPlans.id, planId));
       if (!plan) throw new Error("plan not found");
 
-      // Items and habits are independent: fetch them in parallel.
+      // Items, habits and yesterday's late habits are independent: fetch them in parallel.
       const weekday = weekdayOfDateKey(plan.day);
-      const [itemRows, habitRows] = await Promise.all([
-        db
-          .select({
-            slot: planItems.slot,
-            startMinute: planItems.startMinute,
-            minutes: planItems.minutes,
-            sessions: planItems.sessions,
-            status: planItems.status,
-            reason: planItems.reason,
-            title: tasks.title,
-            estimated: tasks.estimatedMinutes,
-            goalTitle: goals.title,
-          })
-          .from(planItems)
-          .innerJoin(tasks, eq(tasks.id, planItems.taskId))
-          .innerJoin(goals, eq(goals.id, tasks.goalId))
-          .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.userId, plan.userId)))
-          .orderBy(asc(planItems.slot)),
+      const yesterdayKey = addDaysToDateKey(plan.day, -1);
+      const [itemRows, habitRows, yesterday] = await Promise.all([
+        loadItems(planId, plan.userId),
         db
           .select({ title: habits.title, minute: habits.minute })
           .from(habits)
@@ -279,6 +525,7 @@ export function createPlanRepo(db: Db): PlanRepo {
             ),
           )
           .orderBy(sql`${habits.minute} asc nulls last`),
+        repo.loadDayHabits(plan.userId, yesterdayKey),
       ]);
 
       return {
@@ -286,18 +533,46 @@ export function createPlanRepo(db: Db): PlanRepo {
         footer: plan.scheduleNote ?? "",
         habits: habitRows,
         items: itemRows.map((r) => ({
-          slot: r.slot as 1 | 2 | 3,
+          slot: r.slot as Slot,
           startMinute: r.startMinute,
           minutes: r.minutes,
           sessions: r.sessions,
-          spanMinutes: r.minutes + (r.sessions - 1) * SESSION_BREAK_MINUTES,
+          spanMinutes: spanOf(r),
           title: r.title,
           goalTitle: r.goalTitle,
           reasonText: r.reason,
           isPartial: r.minutes < r.estimated,
           done: r.status === "done",
         })),
+        yesterday: { dateKey: yesterdayKey, ...yesterday },
+        locked: plan.eveningSentAt != null,
       };
     },
   };
+
+  function loadItems(planId: string, userId: string) {
+    return db
+      .select({
+        slot: planItems.slot,
+        startMinute: planItems.startMinute,
+        minutes: planItems.minutes,
+        sessions: planItems.sessions,
+        status: planItems.status,
+        reason: planItems.reason,
+        title: tasks.title,
+        estimated: tasks.estimatedMinutes,
+        goalTitle: goals.title,
+      })
+      .from(planItems)
+      .innerJoin(tasks, eq(tasks.id, planItems.taskId))
+      .innerJoin(goals, eq(goals.id, tasks.goalId))
+      .where(and(eq(planItems.dailyPlanId, planId), eq(planItems.userId, userId)))
+      .orderBy(asc(planItems.slot));
+  }
+
+  return repo;
+}
+
+function spanOf(r: { minutes: number; sessions: number }): number {
+  return r.minutes + (r.sessions - 1) * SESSION_BREAK_MINUTES;
 }

@@ -1,9 +1,9 @@
 /**
- * Called every minute by Supabase pg_cron (scripts/sql/schedule-tick.sql).
- * Sends morning messages to users who are due. Protected by CRON_SECRET.
+ * Called every minute by Supabase pg_cron (scripts/sql/schedule-tick.sql). Protected by CRON_SECRET.
+ * Runs morning messages, day closing and evening messages (src/bot/tick.ts).
  */
 import { Api } from "grammy";
-import { sendMorningMessages } from "@/bot/morning";
+import { runTick } from "@/bot/tick";
 import { createTelegramChannel } from "@/channels/telegram";
 import { getDb } from "@/db/client";
 import { createPlanRepo } from "@/db/plan-repo";
@@ -19,10 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return Response.json({ error: "TELEGRAM_BOT_TOKEN missing" }, { status: 500 });
 
-  const summary = await sendMorningMessages(
-    createPlanRepo(getDb()),
-    createTelegramChannel(new Api(token)),
-    new Date(),
+  return Response.json(
+    await runTick(createPlanRepo(getDb()), createTelegramChannel(new Api(token)), new Date()),
   );
-  return Response.json(summary);
 }

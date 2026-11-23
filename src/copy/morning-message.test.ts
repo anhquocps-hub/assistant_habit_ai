@@ -77,7 +77,7 @@ describe("renderMorningMessage", () => {
       slot: 1,
       action: "done",
     });
-    expect(parseCallback(row[1]!.data)?.action).toBe("undo");
+    expect(parseCallback(row[1]!.data)).toMatchObject({ action: "undo" });
     for (const b of row) expect(new TextEncoder().encode(b.data).length).toBeLessThanOrEqual(64);
   });
 
@@ -88,6 +88,51 @@ describe("renderMorningMessage", () => {
       items: view.items.map((i) => ({ ...i, done: true })),
     });
     expect(all.html).toContain("Xong cả 2 việc rồi");
+  });
+
+  it("asks yesterday's late habits, and drops all buttons once locked", () => {
+    const logId = "0b5c2f1e-8d4a-4c3b-9e2f-1a2b3c4d5e6f";
+    const withYesterday = renderMorningMessage({
+      ...view,
+      yesterday: {
+        dateKey: "2026-11-23",
+        eveningMinute: 21 * 60 + 30,
+        habits: [
+          // Before the evening message: already asked last night, not here.
+          { habitId: "h1", title: "Đọc sách", minute: 21 * 60, chainKey: null, logId, done: true },
+          {
+            habitId: "h2",
+            title: "Thiền",
+            minute: 22 * 60 + 30,
+            chainKey: null,
+            logId,
+            done: false,
+          },
+          // Not asked (no log row): no button.
+          {
+            habitId: "h3",
+            title: "Giãn cơ",
+            minute: 23 * 60,
+            chainKey: null,
+            logId: null,
+            done: false,
+          },
+        ],
+      },
+    });
+    expect(withYesterday.html).toContain("<b>Thói quen hôm qua</b>\n22:30 · Thiền");
+    expect(withYesterday.html).not.toContain("Giãn cơ");
+    expect(withYesterday.buttons?.[1]?.map((b) => b.label)).toEqual(["Hôm qua: Thiền"]);
+    expect(parseCallback(withYesterday.buttons![1]![0]!.data)).toEqual({
+      kind: "habit",
+      dateKey: "2026-11-23",
+      logId,
+      target: "done",
+    });
+
+    const locked = renderMorningMessage({ ...view, locked: true });
+    expect(locked.buttons).toEqual([]);
+    expect(locked.html).toContain("Tin sáng đã chốt. Hãy cập nhật ở tin tối.");
   });
 
   it("has no buttons when nothing is planned", () => {

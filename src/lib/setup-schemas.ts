@@ -55,6 +55,8 @@ export const TaskSchema = z.object({
   done: z.boolean(),
   /** Minutes estimated by AI and not yet edited by the user (shown as "ước tính"). */
   isEstimate: z.boolean().default(false),
+  /** Removed from the roadmap with the evening "Bỏ" button; kept so it can be restored. */
+  dropped: z.boolean().default(false),
 });
 export const TasksSchema = z.object({
   goalId: z.string().uuid(),

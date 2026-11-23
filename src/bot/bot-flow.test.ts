@@ -3,7 +3,7 @@ import { encodeTaskCallback } from "@/lib/callback-data";
 import { goal, profile, task } from "@/planner/test-fixtures";
 import { createFakeChannel, createFakeRepo } from "./fake-repo";
 import { sendMorningMessages } from "./morning";
-import { handleTaskCallback } from "./task-callback";
+import { handleCallback } from "./callback";
 
 const DAY = "2026-11-24";
 const NOW = new Date("2026-11-24T00:00:00Z"); // 07:00 in Vietnam
@@ -12,8 +12,15 @@ function setup(opts: { failSend?: boolean } = {}) {
   const t1 = task(50, { id: "t1", title: "Viết bài Task 2" });
   const t2 = task(120, { id: "t2", title: "Code chức năng đăng nhập" });
   const { repo, plans, tasks } = createFakeRepo({
-    due: [{ userId: "u1", chatId: "111", timeZone: "Asia/Ho_Chi_Minh", dateKey: DAY }],
-    chatIdByUser: { u1: "111" },
+    users: [
+      {
+        userId: "u1",
+        chatId: "111",
+        timeZone: "Asia/Ho_Chi_Minh",
+        morningMinute: 7 * 60,
+        eveningMinute: 21 * 60 + 30,
+      },
+    ],
     input: {
       dateKey: DAY,
       profile: profile(),
@@ -62,13 +69,13 @@ describe("sendMorningMessages", () => {
   });
 });
 
-describe("handleTaskCallback", () => {
+describe("handleCallback", () => {
   async function sentPlan() {
     const s = setup();
     await sendMorningMessages(s.repo, s.channel, NOW, s.log);
     const messageId = s.sent[0]!.messageId;
     const press = (data: string, chatId = "111", msgId = messageId) =>
-      handleTaskCallback(s.repo, s.channel, { chatId, messageId: msgId, data });
+      handleCallback(s.repo, s.channel, { chatId, messageId: msgId, data });
     return { ...s, messageId, press };
   }
 
@@ -95,7 +102,7 @@ describe("handleTaskCallback", () => {
     const s = await sentPlan();
     const order: string[] = [];
     const editsBefore = s.edits.length;
-    await handleTaskCallback(
+    await handleCallback(
       s.repo,
       {
         ...s.channel,

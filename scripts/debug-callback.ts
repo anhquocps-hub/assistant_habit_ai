@@ -4,7 +4,7 @@
  * Example: npx tsx scripts/debug-callback.ts 6173727266 7 t:20261123:1:undo
  */
 import { config } from "dotenv";
-import { handleTaskCallback } from "../src/bot/task-callback";
+import { handleCallback } from "../src/bot/callback";
 import type { MessageChannel } from "../src/channels/types";
 import { getDb } from "../src/db/client";
 import { createPlanRepo } from "../src/db/plan-repo";
@@ -25,7 +25,7 @@ async function main() {
     async removeButtons() {},
   };
   const started = Date.now();
-  const answer = await handleTaskCallback(createPlanRepo(getDb()), channel, {
+  const answer = await handleCallback(createPlanRepo(getDb()), channel, {
     chatId,
     messageId,
     data,

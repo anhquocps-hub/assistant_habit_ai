@@ -115,6 +115,10 @@ export const webCopy = {
     del: "Xóa việc",
     backDone: "Xong, quay lại mục tiêu",
     estimate: "ước tính",
+    dropped: (n: number) => `Đã bỏ (${n})`,
+    droppedHint:
+      "Những việc bạn bấm Bỏ ở tin tối. Bot không xếp lại các việc này. Bấm Khôi phục để đưa việc về cuối danh sách.",
+    restore: "Khôi phục",
   },
   aiBox: {
     title: "Tạo lộ trình bằng AI",
@@ -274,6 +278,12 @@ export const webCopy = {
     note: "Tin xem thử dùng đúng cách xếp việc của bot thật.",
     preview: "Bấm nút để thử tick như trên Telegram.",
     empty: "Thêm mục tiêu và việc để thấy tin sáng mẫu.",
+    whichMessage: "Chọn tin để xem thử",
+    morningTab: "Tin sáng",
+    eveningTab: "Tin tối",
+    eveningPreview:
+      "Mỗi việc có Xong, Hoãn, Bỏ. Hoãn: mai được ưu tiên hơn. Bỏ: bỏ hẳn khỏi lộ trình. Bấm để thử.",
+    eveningEmpty: "Hôm nay không có việc và thói quen nào để hỏi, nên bot không gửi tin tối.",
     prevWeek: "Tuần trước",
     nextWeek: "Tuần sau",
     weekLabel: (offset: number, monday: string) =>

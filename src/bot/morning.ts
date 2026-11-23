@@ -1,6 +1,8 @@
 /** Sends the morning message to every user who is due (called by /api/cron/tick each minute). */
 import type { MessageChannel } from "@/channels/types";
 import { renderFooter, renderMorningMessage, renderReason } from "@/copy/morning-message";
+import { splitDayHabits } from "@/lib/habits";
+import { addDaysToDateKey } from "@/lib/time";
 import { buildDailyPlan } from "@/planner/build";
 import type { DueUser, PlanRepo } from "./plan-repo";
 
@@ -67,6 +69,7 @@ async function sendOne(
   if (!planId) return "skipped";
 
   try {
+    await prepareYesterdayHabits(repo, user);
     const view = await repo.loadMorningView(planId);
     const sent = await channel.send(user.chatId, renderMorningMessage(view));
     await repo.setMorningMessage(planId, sent.messageId, now);
@@ -76,6 +79,22 @@ async function sendOne(
     await repo.deleteDailyPlan(planId);
     throw error;
   }
+}
+
+/**
+ * Yesterday's habits timed after its evening message are asked in this morning's
+ * "Thói quen hôm qua" row (decision phase 4, 2). Only when yesterday had a plan (user was active).
+ */
+async function prepareYesterdayHabits(repo: PlanRepo, user: DueUser) {
+  const yesterday = addDaysToDateKey(user.dateKey, -1);
+  if (!(await repo.hasPlan(user.userId, yesterday))) return;
+  const day = await repo.loadDayHabits(user.userId, yesterday);
+  const late = splitDayHabits(day.habits, day.eveningMinute).nextMorning;
+  await repo.ensureHabitLogs(
+    user.userId,
+    yesterday,
+    late.map((h) => h.habitId),
+  );
 }
 
 function defaultLog(event: Record<string, unknown>) {

@@ -20,8 +20,21 @@
 | Bảo mật DB | RLS bật trên mọi bảng, chưa có policy. Trình duyệt không đọc DB trực tiếp | 23/11 RLS |
 | Giao diện | Icon Lucide, ô giờ 24h tự làm, popup và toast tự làm. Thẻ mục tiêu bo 8px | 23/11 Sửa UI 1 |
 | Git | Dự án cá nhân, đẩy thẳng lên `main` | 23/11 Git |
+| Tin tối | Gửi theo giờ trong hồ sơ, mỗi việc có Xong, Hoãn, Bỏ. **Bỏ = bỏ hẳn khỏi lộ trình** (khôi phục được trên web). Thói quen sau giờ tin tối hỏi ở tin sáng mai. Không có gì để hỏi thì không gửi. Ngày cũ chốt khi tin sáng hôm sau đi | 23/11 Giai đoạn 4 |
 | Lộ trình bằng AI | Lên việc chi tiết 2 tuần, giờ rảnh chia 50/30/20 theo ưu tiên, không giới hạn số lần, tạo tiếp dựa trên việc đã có (`roadmap.v2`) | 23/11 Giai đoạn 3 |
 | Môi trường | Chỉ có production. Staging (bot, DB, Vercel riêng) để giai đoạn 5 | 23/11 Staging |
+
+## 2026-11-23 · Giai đoạn 4: tin tối và chốt ngày
+
+**Lựa chọn:**
+- **Nút "Bỏ" bỏ hẳn việc khỏi lộ trình** (`tasks.status = dropped`). Web có mục "Đã bỏ" với nút Khôi phục. Bỏ chọn trong tin tối thì việc trở lại như cũ.
+- **Hoãn** tăng `postpone_count` khi vào trạng thái hoãn và giảm khi rời khỏi trạng thái đó, nên đổi ý nhiều lần không cộng dồn sai.
+- Thói quen có giờ **sau giờ tin tối** được hỏi ở **tin sáng hôm sau**, trong hàng "Hôm qua:".
+- Ngày không có việc và không có thói quen thì **không gửi tin tối**, nhưng tin sáng vẫn được tính là đã khóa.
+- **Chốt ngày cũ không chạy lúc nửa đêm**, mà khi tin sáng hôm nay đã gửi, hoặc đã qua khung 30 phút của giờ tin sáng, hoặc ngày đó cũ hơn hôm qua. Lúc chốt: việc `pending` chuyển thành `unknown`, khóa tin tối.
+- Web có **xem trước tin tối** trong khung Telegram.
+
+**Lý do:** đúng mục 8 file 01 (tin tối giữ nút đến khi tin sáng hôm sau gửi đi). Ba nút có nghĩa rõ ràng.
 
 ## 2026-11-23 · Giai đoạn 3: dán danh sách và tạo lộ trình bằng AI
 

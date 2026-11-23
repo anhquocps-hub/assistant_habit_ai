@@ -1,4 +1,7 @@
 /** User-facing bot strings (Vietnamese). Voice: docs/02 §10 — bot says "mình", user is "bạn". */
+import { EVENING_LOCKED_NOTE } from "./evening-message";
+import { MORNING_LOCKED_NOTE } from "./morning-message";
+
 export const botCopy = {
   start:
     "Chào bạn, mình là Trợ lý 3 việc.\n\n" +
@@ -13,13 +16,20 @@ export const botCopy = {
     "Mã liên kết không đúng hoặc đã hết hạn. Hãy tạo mã mới ở bước 4 trên web rồi bấm lại nút mở bot.",
 } as const;
 
-/** Short answers shown when a task button is pressed (Telegram shows them as a toast). */
-export const taskCallbackCopy = {
+/** Short answers shown when a button is pressed (Telegram shows them as a toast). */
+export const callbackCopy = {
   done: (slot: number) => `Đã tick việc ${slot}.`,
   undone: (slot: number) => `Đã bỏ tick việc ${slot}.`,
+  eveningDone: (slot: number) => `Đã ghi: xong việc ${slot}.`,
+  postponed: (slot: number) => `Đã hoãn việc ${slot}. Mai mình ưu tiên việc này hơn.`,
+  dropped: (slot: number) => `Đã bỏ việc ${slot} khỏi lộ trình. Bạn khôi phục được trên web.`,
+  cleared: (slot: number) => `Đã bỏ chọn ở việc ${slot}.`,
+  habitDone: "Đã tick thói quen.",
+  habitUndone: "Đã bỏ tick thói quen.",
   invalid: "Nút này không còn dùng được.",
   notFound: "Mình không tìm thấy kế hoạch của ngày này.",
   stale: "Tin này đã cũ. Hãy dùng tin mới nhất nhé.",
-  locked: "Tin sáng đã chốt. Hãy cập nhật ở tin tối.",
+  locked: MORNING_LOCKED_NOTE,
+  eveningLocked: `${EVENING_LOCKED_NOTE} Dữ liệu của ngày này đã được ghi lại.`,
   error: "Có lỗi khi cập nhật. Bạn thử bấm lại sau ít giây nhé.",
 } as const;

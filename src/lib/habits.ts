@@ -104,9 +104,42 @@ export function applySuggestion(
   return { habits: rest };
 }
 
+/**
+ * A timed habit after the evening message is asked about in the next morning's "Hôm qua" row;
+ * every other habit (no time, earlier, or the sleep → wake chain) is asked in the evening.
+ */
+export function isAskedNextMorning(
+  h: { minute: number | null; chainKey: string | null },
+  eveningMinute: number,
+): boolean {
+  return !h.chainKey && h.minute != null && h.minute > eveningMinute;
+}
+
 /** Timed habits that happen after the evening message, so they will be asked about next morning. */
 export function habitsAfterEvening(habits: HabitDraft[], eveningMinute: number): HabitDraft[] {
-  return habits.filter((h) => !h.chainKey && h.minute != null && h.minute > eveningMinute);
+  return habits.filter((h) => isAskedNextMorning(h, eveningMinute));
+}
+
+/** One habit on one day, with its log row once the bot has asked about it. */
+export interface DayHabit {
+  habitId: string;
+  title: string;
+  minute: number | null;
+  chainKey: string | null;
+  /** habit_logs.id; null until the habit is asked about. */
+  logId: string | null;
+  done: boolean;
+}
+
+/** Splits a day's habits into those asked in that evening and those asked the next morning. */
+export function splitDayHabits(
+  habits: DayHabit[],
+  eveningMinute: number,
+): { evening: DayHabit[]; nextMorning: DayHabit[] } {
+  return {
+    evening: habits.filter((h) => !isAskedNextMorning(h, eveningMinute)),
+    nextMorning: habits.filter((h) => isAskedNextMorning(h, eveningMinute)),
+  };
 }
 
 /** Evening time that would cover a late habit: just after it ends, capped before midnight. */

@@ -29,6 +29,7 @@ const data: SetupData = {
           remainingMinutes: 90,
           done: false,
           isEstimate: false,
+          dropped: false,
         },
         {
           id: "t2",
@@ -37,6 +38,7 @@ const data: SetupData = {
           remainingMinutes: 0,
           done: true,
           isEstimate: false,
+          dropped: false,
         },
       ],
     },
@@ -56,6 +58,7 @@ const data: SetupData = {
           remainingMinutes: 30,
           done: false,
           isEstimate: false,
+          dropped: false,
         },
       ],
     },
@@ -115,6 +118,7 @@ describe("setup model", () => {
         done: false,
         remaining: 40,
         isEstimate: false,
+        dropped: false,
       }),
     ).toBe(40);
     expect(
@@ -126,6 +130,7 @@ describe("setup model", () => {
         done: false,
         remaining: null,
         isEstimate: false,
+        dropped: false,
       }),
     ).toBe(60);
     expect(
@@ -137,8 +142,19 @@ describe("setup model", () => {
         done: true,
         remaining: 60,
         isEstimate: false,
+        dropped: false,
       }),
     ).toBe(0);
+  });
+
+  it("leaves dropped tasks out of the plan, and previews the evening message", () => {
+    const s = fromSetupData(data);
+    s.goals[0]!.tasks[0]!.dropped = true;
+    const p = buildPreview(s, "2026-11-24");
+    expect(p.view.items.map((i) => i.title)).not.toContain("Viết Task 2");
+    expect(p.evening.items.map((i) => i.title)).toEqual(p.view.items.map((i) => i.title));
+    expect(p.evening.items.every((i) => i.status === "pending")).toBe(true);
+    expect(p.evening.eveningMinute).toBe(21 * 60 + 30);
   });
 
   it("does not crash the preview on half-typed times", () => {

@@ -1,9 +1,9 @@
 import { Bot } from "grammy";
 import { createTelegramChannel } from "@/channels/telegram";
-import { botCopy, taskCallbackCopy } from "@/copy/bot";
+import { botCopy, callbackCopy } from "@/copy/bot";
 import { normalizeLinkCode } from "@/lib/link-code";
 import type { PlanRepo } from "./plan-repo";
-import { handleTaskCallback } from "./task-callback";
+import { handleCallback } from "./callback";
 
 export type LinkByCode = (
   code: string,
@@ -43,7 +43,7 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
   bot.on("callback_query:data", async (ctx) => {
     const message = ctx.callbackQuery.message;
     if (!deps.getRepo || !message) {
-      await ctx.answerCallbackQuery({ text: taskCallbackCopy.invalid });
+      await ctx.answerCallbackQuery({ text: callbackCopy.invalid });
       return;
     }
     // A callback can be answered only once: answer early when possible, else at the end.
@@ -54,7 +54,7 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
       await ctx.answerCallbackQuery({ text });
     };
     try {
-      const text = await handleTaskCallback(
+      const text = await handleCallback(
         deps.getRepo(),
         createTelegramChannel(ctx.api),
         {
@@ -67,7 +67,7 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
       await answer(text);
     } catch (error) {
       logError("callback_failed", ctx.update.update_id, error);
-      await answer(taskCallbackCopy.error);
+      await answer(callbackCopy.error);
     }
   });
 

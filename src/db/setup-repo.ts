@@ -19,6 +19,8 @@ export interface SetupTask {
   remainingMinutes: number;
   done: boolean;
   isEstimate: boolean;
+  /** Dropped from the roadmap (evening "Bỏ"); shown under "Đã bỏ" with a restore button. */
+  dropped: boolean;
 }
 
 export interface SetupGoal {
@@ -104,7 +106,7 @@ export async function loadSetup(db: Db, userId: string): Promise<SetupData> {
       priority: g.priority,
       createdAt: g.createdAt.toISOString(),
       tasks: taskRows
-        .filter((t) => t.goalId === g.id && t.status !== "dropped")
+        .filter((t) => t.goalId === g.id)
         .map((t) => ({
           id: t.id,
           title: t.title,
@@ -112,6 +114,7 @@ export async function loadSetup(db: Db, userId: string): Promise<SetupData> {
           remainingMinutes: t.remainingMinutes,
           done: t.status === "done",
           isEstimate: t.isEstimate,
+          dropped: t.status === "dropped",
         })),
     })),
     blocks: blockRows.map((b) => ({
@@ -252,7 +255,11 @@ export async function saveTasks(
         estimatedMinutes: t.estimatedMinutes,
         remainingMinutes: remaining,
         position,
-        status: (t.done ? "done" : "pending") as "done" | "pending",
+        status: t.dropped
+          ? ("dropped" as const)
+          : t.done
+            ? ("done" as const)
+            : ("pending" as const),
         isEstimate: t.isEstimate,
       };
       if (old) {

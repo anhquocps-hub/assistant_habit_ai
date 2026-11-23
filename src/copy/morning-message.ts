@@ -2,8 +2,9 @@
  * Morning message (docs/01 §8, docs/02 §9). Pure: used by the bot and, later, the web preview.
  * Voice: docs/02 §10 — "bạn"/"mình", short, no emoji; ✓ is the only status mark.
  */
-import type { OutgoingMessage } from "@/channels/types";
-import { encodeTaskCallback } from "@/lib/callback-data";
+import type { MessageButton, OutgoingMessage } from "@/channels/types";
+import { encodeHabitCallback, encodeTaskCallback } from "@/lib/callback-data";
+import { SLEEP_WAKE_CHAIN, splitDayHabits, type DayHabit } from "@/lib/habits";
 import { formatHHmm, weekdayOfDateKey } from "@/lib/time";
 import { SESSION_BREAK_MINUTES } from "@/planner/fit";
 import type { DailyPlanResult, PickReason, PlanNote } from "@/planner/types";
@@ -42,7 +43,17 @@ export interface MorningMessageView {
   habits: { title: string; minute: number | null }[];
   /** Pre-rendered footer (stored in daily_plans.schedule_note). */
   footer: string;
+  /**
+   * Yesterday's habits timed after the evening message, asked here (decision phase 4, 2).
+   * Only habits with a log row get a button.
+   */
+  yesterday?: { dateKey: string; eveningMinute: number; habits: DayHabit[] };
+  /** True once the evening message went out: no buttons, a short note instead. */
+  locked?: boolean;
 }
+
+export const MORNING_LOCKED_NOTE = "Tin sáng đã chốt. Hãy cập nhật ở tin tối.";
+export const YESTERDAY_HEADING = "Thói quen hôm qua";
 
 /** "Thứ hai 24/11" */
 export function formatDayTitle(dateKey: string): string {
@@ -117,6 +128,32 @@ export function celebration(count: number): string {
   return `Xong cả ${count} việc rồi. Hôm nay bạn làm tốt lắm.`;
 }
 
+const MAX_HABIT_LABEL = 22;
+
+/** Short habit name for a button; the sleep → wake chain is asked as "Dậy đúng giờ". */
+export function habitName(h: Pick<DayHabit, "title" | "chainKey">): string {
+  if (h.chainKey === SLEEP_WAKE_CHAIN) return "Dậy đúng giờ";
+  return h.title.length > MAX_HABIT_LABEL ? `${h.title.slice(0, MAX_HABIT_LABEL - 1)}…` : h.title;
+}
+
+/** Habits from yesterday that this morning asks about (timed after the evening message, logged). */
+export function yesterdayHabits(view: MorningMessageView): DayHabit[] {
+  if (!view.yesterday) return [];
+  return splitDayHabits(view.yesterday.habits, view.yesterday.eveningMinute).nextMorning.filter(
+    (h) => h.logId != null,
+  );
+}
+
+/** One row of habit buttons (max 3 habits, docs/03 §10). */
+export function habitButtons(dateKey: string, habits: DayHabit[], prefix = ""): MessageButton[] {
+  return habits
+    .filter((h) => h.logId != null)
+    .map((h) => ({
+      label: `${h.done ? "✓ " : ""}${prefix}${habitName(h)}`,
+      data: encodeHabitCallback(dateKey, h.logId!, h.done ? "unknown" : "done"),
+    }));
+}
+
 export function renderMorningMessage(view: MorningMessageView): OutgoingMessage {
   const lines: string[] = [`<b>${MORNING_HEADING} · ${formatDayTitle(view.dateKey)}</b>`, ""];
 
@@ -134,19 +171,34 @@ export function renderMorningMessage(view: MorningMessageView): OutgoingMessage 
     for (const h of view.habits) lines.push(esc(habitLine(h)));
   }
 
+  const late = yesterdayHabits(view);
+  if (late.length > 0) {
+    lines.push("", `<b>${YESTERDAY_HEADING}</b>`);
+    for (const h of late) lines.push(`${h.done ? "✓ " : ""}${esc(habitLine(h))}`);
+  }
+
   if (view.footer) lines.push("", esc(view.footer));
 
   const allDone = view.items.length > 0 && view.items.every((i) => i.done);
   if (allDone) lines.push("", `<b>${celebration(view.items.length)}</b>`);
 
-  const buttons = view.items.map((i) => ({
+  if (view.locked) {
+    lines.push("", `<i>${MORNING_LOCKED_NOTE}</i>`);
+    return { html: lines.join("\n"), buttons: [] };
+  }
+
+  const rows: MessageButton[][] = [];
+  const taskRow = view.items.map((i) => ({
     label: i.done ? `✓ Việc ${i.slot}` : `Xong việc ${i.slot}`,
     data: encodeTaskCallback(view.dateKey, i.slot, i.done ? "undo" : "done"),
   }));
+  if (taskRow.length > 0) rows.push(taskRow);
+  const habitRow = habitButtons(view.yesterday?.dateKey ?? view.dateKey, late, "Hôm qua: ");
+  if (habitRow.length > 0) rows.push(habitRow);
 
-  return { html: lines.join("\n"), buttons: buttons.length > 0 ? [buttons] : [] };
+  return { html: lines.join("\n"), buttons: rows };
 }
 
-function esc(text: string): string {
+export function esc(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }

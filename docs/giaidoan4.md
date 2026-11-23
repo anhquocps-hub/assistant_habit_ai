@@ -1,6 +1,6 @@
 # Giai đoạn 4: Tin tối và chốt ngày
 
-> Trạng thái: **KẾ HOẠCH, CHỜ DUYỆT** (lập ngày 2026-11-23). Kế hoạch gốc: mục 7 của [05-lo-trinh.md](05-lo-trinh.md).
+> Trạng thái: **ĐANG LÀM. Đã duyệt ngày 2026-11-23** (câu trả lời ở cuối mục 8). Kế hoạch gốc: mục 7 của [05-lo-trinh.md](05-lo-trinh.md).
 > Thời gian dự kiến: khoảng 1,5 tuần, 20 giờ làm. Khi bắt đầu, nhật ký ghi ở **mục 9** cuối file.
 > Quy tắc sản phẩm: mục 8 file 01 (Tin 2, Khóa tin). Khuôn tin: mục 9 file 02. Quy ước bot: mục 10 file 03.
 
@@ -152,6 +152,17 @@ Hỏi ở tin sáng mai: Thiền 22:30
 2. **Thói quen sau giờ tin tối** hỏi ở tin sáng hôm sau như tài liệu (thêm hàng "Hôm qua:" vào tin sáng)? *Đề xuất: có.*
 3. **Ngày không có việc nào và không có thói quen** thì **không gửi** tin tối? *Đề xuất: có.* Nếu có thói quen thì vẫn gửi để tick.
 4. **Web có thêm xem trước tin tối** (nút chuyển Tin sáng / Tin tối trong khung Telegram)? *Đề xuất: có*, khoảng 1,5 giờ.
+
+> **Đã chốt 2026-11-23:** 1b (Bỏ = bỏ hẳn khỏi lộ trình, khôi phục được trên web) · 2 có · 3 có · 4 có.
+>
+> **Hệ quả của 1b:**
+> - Việc bị bỏ có `tasks.status = dropped`. Bộ xếp việc không chọn lại việc đó.
+> - Web hiện việc bị bỏ trong mục **"Đã bỏ (n)"** của danh sách việc, có nút **Khôi phục**.
+> - Bỏ chọn "Bỏ" ngay trong tin tối (trước khi ngày bị chốt) thì việc trở lại như cũ.
+>
+> **Làm rõ thêm khi thiết kế (theo mục 8 file 01: tin tối giữ nút đến khi tin sáng hôm sau gửi đi):**
+> - Ngày cũ **không chốt lúc nửa đêm**. Ngày cũ được chốt khi: tin sáng hôm nay đã gửi; hoặc đã qua khung 30 phút của giờ tin sáng hôm nay; hoặc ngày đó cũ hơn hôm qua.
+> - "Tin sáng đã khóa" tính theo `evening_sent_at`, kể cả ngày không gửi tin tối vì không có gì để hỏi.
 
 ## 9. Nhật ký thực hiện
 

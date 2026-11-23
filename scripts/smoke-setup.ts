@@ -152,6 +152,7 @@ async function main() {
         estimatedMinutes: 60,
         done: false,
         isEstimate: false,
+        dropped: false,
       },
       {
         id: null,
@@ -160,6 +161,7 @@ async function main() {
         estimatedMinutes: 50,
         done: true,
         isEstimate: false,
+        dropped: false,
       },
     ]);
     await db.update(tasks).set({ remainingMinutes: 40 }).where(eq(tasks.id, t1.x!)); // 20 minutes done
@@ -171,6 +173,7 @@ async function main() {
         estimatedMinutes: 90,
         done: false,
         isEstimate: false,
+        dropped: false,
       },
     ]);
     setup = await loadSetup(db, u.id);
@@ -317,10 +320,21 @@ async function main() {
         estimatedMinutes: 45,
         done: false,
         isEstimate: true,
+        dropped: false,
       },
     ]);
     const est = (await loadSetup(db, u.id)).goals.find((x) => x.id === g.a)!.tasks[0]!;
     check(est.isEstimate === true, "saveTasks: lưu được cờ 'ước tính'");
+
+    // ---- Phase 4: a task dropped in the evening is listed and can be restored ----
+    const dropTask = (dropped: boolean) =>
+      saveTasks(db, u.id, g.a!, [{ ...est, key: est.id, done: false, dropped }]);
+    await dropTask(true);
+    const dropped = (await loadSetup(db, u.id)).goals.find((x) => x.id === g.a)!.tasks[0]!;
+    check(dropped.dropped && dropped.id === est.id, "saveTasks/loadSetup: giữ việc đã bỏ");
+    await dropTask(false);
+    const back = (await loadSetup(db, u.id)).goals.find((x) => x.id === g.a)!.tasks[0]!;
+    check(!back.dropped && back.remainingMinutes === 45, "Khôi phục: việc trở lại như cũ");
 
     const forAi = await loadGoalForAi(db, u.id, g.a!);
     check(

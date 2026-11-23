@@ -2,11 +2,12 @@
  * Client-side draft of the setup data, and the bridge to the real planner for the live preview.
  * Pure: runs in the browser with the same planner and message code as the bot.
  */
+import type { EveningMessageView } from "@/copy/evening-message";
 import { renderFooter, renderReason, type MorningMessageView } from "@/copy/morning-message";
 import type { SetupData } from "@/db/setup-repo";
-import type { HabitDraft } from "@/lib/habits";
+import type { DayHabit, HabitDraft } from "@/lib/habits";
 import type { ProfileInput } from "@/lib/setup-schemas";
-import { formatHHmm, parseHHmm, toDateKey, type Weekday } from "@/lib/time";
+import { formatHHmm, parseHHmm, toDateKey, weekdayOfDateKey, type Weekday } from "@/lib/time";
 import type { GridBlock } from "@/lib/week-grid";
 import { buildDailyPlan, type PlannerInput } from "@/planner/build";
 import type { PlannerGoal, SessionMinutes } from "@/planner/types";
@@ -32,6 +33,8 @@ export interface TaskDraft {
   remaining: number | null;
   /** AI-estimated minutes, not yet edited by the user. */
   isEstimate: boolean;
+  /** Dropped from the roadmap with the evening "Bỏ" button; restorable. */
+  dropped?: boolean;
 }
 
 export type GoalStatus = "active" | "waiting" | "paused" | "done";
@@ -104,6 +107,7 @@ export function fromSetupData(data: SetupData): SetupState {
         done: t.done,
         remaining: t.remainingMinutes,
         isEstimate: t.isEstimate,
+        dropped: t.dropped,
       })),
     })),
     blocks: data.blocks.map((b) => ({ ...b, weekday: b.weekday as Weekday, key: newKey() })),
@@ -148,7 +152,8 @@ function safeMinute(s: string, fallback: number) {
 export function toPlannerInput(s: SetupState, dateKey: string): PlannerInput {
   const p = s.profile;
   const goals: PlannerGoal[] = activeGoals(s).map((g, i) => {
-    const live = g.tasks.filter((t) => t.title.trim());
+    // Like the bot: dropped tasks are out of the roadmap.
+    const live = g.tasks.filter((t) => t.title.trim() && !t.dropped);
     return {
       id: g.key,
       title: g.title || "?",
@@ -206,6 +211,8 @@ export function toPlannerInput(s: SetupState, dateKey: string): PlannerInput {
 
 export interface Preview {
   view: MorningMessageView;
+  /** The same day's evening message, every item still "Chưa báo". */
+  evening: EveningMessageView;
   /** Planned items for the week grid overlay: goal index (0..2) for the colour. */
   overlay: { slot: number; goalIndex: number; startMinute: number; spanMinutes: number }[];
 }
@@ -217,11 +224,27 @@ export function goalIndexBySlot(p: Preview): Record<number, number> {
 
 export function buildPreview(s: SetupState, dateKey: string): Preview {
   const input = toPlannerInput(s, dateKey);
+  const eveningMinute = safeMinute(s.profile.evening, 1290);
+  const weekday = weekdayOfDateKey(dateKey);
+  const dayHabits: DayHabit[] = s.habits
+    .filter((h) => h.weekdays.includes(weekday))
+    .map((h) => ({
+      habitId: h.key,
+      title: h.title,
+      minute: h.minute,
+      chainKey: h.chainKey,
+      logId: null,
+      done: false,
+    }));
   let plan;
   try {
     plan = buildDailyPlan(input);
   } catch {
-    return { view: { dateKey, items: [], habits: [], footer: "" }, overlay: [] };
+    return {
+      view: { dateKey, items: [], habits: [], footer: "" },
+      evening: { dateKey, items: [], habits: dayHabits, eveningMinute, locked: false },
+      overlay: [],
+    };
   }
   const goalIndex = new Map(input.goals.map((g, i) => [g.id, i]));
   const titles = new Map(
@@ -229,6 +252,20 @@ export function buildPreview(s: SetupState, dateKey: string): Preview {
   );
   const goalTitles = Object.fromEntries(input.goals.map((g) => [g.id, g.title]));
   return {
+    evening: {
+      dateKey,
+      eveningMinute,
+      locked: false,
+      habits: dayHabits,
+      items: plan.items.map((i) => ({
+        slot: i.slot,
+        startMinute: i.startMinute,
+        spanMinutes: i.spanMinutes,
+        title: titles.get(i.taskId) ?? "?",
+        goalTitle: goalTitles[i.goalId] ?? "?",
+        status: "pending",
+      })),
+    },
     view: {
       dateKey,
       footer: renderFooter(plan, s.profile.session, goalTitles),

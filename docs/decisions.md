@@ -2,6 +2,14 @@
 
 > Mỗi quyết định gồm: bối cảnh, lựa chọn, lý do, ngày. Quyết định mới thêm lên trên cùng.
 
+## 2026-11-23 · Tick và bỏ tick tự do trong tin sáng
+
+**Bối cảnh:** sau lần thử đầu, đã cân nhắc chốt tick sau 5 phút (chỉ cho bỏ tick khi lỡ bấm nhầm).
+
+**Lựa chọn:** giữ đơn giản, tick và bỏ tick tự do cho đến khi tin bị khóa (tin tối gửi đi, giai đoạn 4). Sau này có thể cải thiện thêm.
+
+**Lý do:** dễ dùng, ít quy tắc. Dữ liệu chưa cho thấy người dùng lạm dụng việc bỏ tick.
+
 ## 2026-11-23 · Phiên làm việc là nhịp, không phải giới hạn độ dài việc
 
 **Bối cảnh:** bản đầu của bộ xếp giờ cắt mỗi việc tối đa bằng một phiên (50 phút). Việc 90 phút bị chia sang nhiều ngày, nên mỗi ngày chỉ khoảng 150 phút làm việc. Chủ dự án thấy quá thưa.

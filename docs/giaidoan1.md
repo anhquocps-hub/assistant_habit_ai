@@ -281,4 +281,6 @@ Trong `src/bot/`:
   - Migration `0002_plan_item_sessions` (thêm cột `plan_items.sessions`), đã áp lên Supabase **trước** khi deploy code.
   - Có 86/86 test qua, `smoke-db.ts` đạt. Xem trước Thứ ba 24/11: "Viết bản nháp chương 3" được xếp đủ 90 phút (11:40–13:20, 2 phiên), sau giờ học.
   - Đề xuất "làm luôn nếu phần dư dưới 15 phút" không còn cần, vì việc không bị cắt theo phiên nữa.
-  - Dữ liệu cũ: tin ngày 23/11 tạo theo cách chia cũ. Chủ dự án tick việc 1 (50/60 phút), nên "Writing Task 2" còn dư 10 phút.
+  - Dữ liệu cũ: tin ngày 23/11 tạo theo cách chia cũ. Chủ dự án tick việc 1 (50/60 phút), nên "Writing Task 2" còn dư 10 phút. Chủ dự án xác nhận đã làm trọn, nên đã đặt `remaining_minutes = 0`, `status = done` trực tiếp trên DB.
+- **Bỏ tick:** giữ tự do (chọn phương án a), xem `decisions.md`.
+- **Hệ quả:** mục tiêu IELTS đã hết việc (2/2 xong), nên bản xem trước 24/11 chỉ còn 1 việc (chương 3). Cần thêm việc cho IELTS.

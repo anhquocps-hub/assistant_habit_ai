@@ -25,6 +25,7 @@ export interface NewPlanItem {
   taskId: string;
   startMinute: number;
   minutes: number;
+  sessions: number;
   reason: string;
 }
 

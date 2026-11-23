@@ -79,8 +79,10 @@ describe("handleTaskCallback", () => {
     expect(await s.press(encodeTaskCallback(DAY, slotOfT2, "done"))).toBe(
       `Đã tick việc ${slotOfT2}.`,
     );
-    expect(s.tasks.get("t2")?.remainingMinutes).toBe(70); // 50-minute time box done
+    // The 120-minute task is planned in full (3 sessions), so ticking finishes it.
+    expect(s.tasks.get("t2")?.remainingMinutes).toBe(0);
     expect(s.edits.at(-1)?.message.html).toContain("<s>Code chức năng đăng nhập</s>");
+    expect(s.edits.at(-1)?.message.html).toContain("3 phiên");
     expect(s.sent).toHaveLength(1); // no new message
 
     expect(await s.press(encodeTaskCallback(DAY, slotOfT2, "undo"))).toBe(

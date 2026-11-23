@@ -2,6 +2,7 @@
 import type { MessageChannel, OutgoingMessage } from "@/channels/types";
 import type { MorningMessageView } from "@/copy/morning-message";
 import type { PlannerInput } from "@/planner/build";
+import { SESSION_BREAK_MINUTES } from "@/planner/fit";
 import type { DueUser, NewPlanItem, PlanRepo } from "./plan-repo";
 
 export interface FakeTask {
@@ -100,6 +101,8 @@ export function createFakeRepo(opts: {
             slot: i.slot,
             startMinute: i.startMinute,
             minutes: i.minutes,
+            sessions: i.sessions,
+            spanMinutes: i.minutes + (i.sessions - 1) * SESSION_BREAK_MINUTES,
             title: t.title,
             goalTitle: t.goalTitle,
             reasonText: i.reason,

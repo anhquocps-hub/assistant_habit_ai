@@ -14,7 +14,9 @@ const view: MorningMessageView = {
     {
       slot: 1,
       startMinute: 7 * 60,
-      minutes: 50,
+      minutes: 90,
+      sessions: 2,
+      spanMinutes: 100,
       title: "Viết 1 bài Writing Task 2",
       goalTitle: "Đạt IELTS 7.0",
       reasonText: "còn 112 ngày · ưu tiên 1",
@@ -23,8 +25,10 @@ const view: MorningMessageView = {
     },
     {
       slot: 2,
-      startMinute: 8 * 60,
+      startMinute: 8 * 60 + 50,
       minutes: 50,
+      sessions: 1,
+      spanMinutes: 50,
       title: "Code <Login> & test",
       goalTitle: "Đồ án",
       reasonText: "còn 60 ngày · ưu tiên 2",
@@ -48,16 +52,20 @@ describe("renderMorningMessage", () => {
   });
 
   it("shows time, title, goal line, habits and footer", () => {
-    expect(msg.html).toContain("① <b>07:00–07:50</b> · Viết 1 bài Writing Task 2");
+    // 90 work minutes in 2 sessions + one 10-minute break ends at 08:40.
+    expect(msg.html).toContain("① <b>07:00–08:40</b> · Viết 1 bài Writing Task 2");
     expect(msg.html).toContain("<i>Đạt IELTS 7.0 · còn 112 ngày · ưu tiên 1</i>");
+    expect(msg.html).toContain("<i>2 phiên, nghỉ 10 phút giữa các phiên</i>");
     expect(msg.html).toContain("21:00 · Đọc sách 20 phút");
     expect(msg.html).toContain("Uống đủ nước");
     expect(msg.html).toContain("mỗi phiên tối đa 50 phút");
   });
 
   it("escapes HTML in user text and marks done/partial items", () => {
-    expect(msg.html).toContain("✓ <b>08:00–08:50</b> · <s>Code &lt;Login&gt; &amp; test</s>");
-    expect(msg.html).toContain("làm 50 phút trước");
+    expect(msg.html).toContain("✓ <b>08:50–09:40</b> · <s>Code &lt;Login&gt; &amp; test</s>");
+    expect(msg.html).toContain("hôm nay làm 50 phút, phần còn lại để hôm sau");
+    // A single-session item has no session line.
+    expect(msg.html.match(/phiên, nghỉ/g)).toHaveLength(1);
   });
 
   it("builds one button per item with the target action, under 64 bytes", () => {

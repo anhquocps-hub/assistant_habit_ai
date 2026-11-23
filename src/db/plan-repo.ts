@@ -10,6 +10,7 @@ import {
   weekdayOfDateKey,
   type Weekday,
 } from "@/lib/time";
+import { SESSION_BREAK_MINUTES } from "@/planner/fit";
 import type { PlannerGoal, SessionMinutes } from "@/planner/types";
 import type { getDb } from "./client";
 import { blocks, dailyPlans, goals, habits, planItems, profiles, tasks, users } from "./schema";
@@ -171,6 +172,7 @@ export function createPlanRepo(db: Db): PlanRepo {
               slot: i.slot,
               startMinute: i.startMinute,
               minutes: i.minutes,
+              sessions: i.sessions,
               reason: i.reason,
             })),
           );
@@ -251,6 +253,7 @@ export function createPlanRepo(db: Db): PlanRepo {
             slot: planItems.slot,
             startMinute: planItems.startMinute,
             minutes: planItems.minutes,
+            sessions: planItems.sessions,
             status: planItems.status,
             reason: planItems.reason,
             title: tasks.title,
@@ -284,6 +287,8 @@ export function createPlanRepo(db: Db): PlanRepo {
           slot: r.slot as 1 | 2 | 3,
           startMinute: r.startMinute,
           minutes: r.minutes,
+          sessions: r.sessions,
+          spanMinutes: r.minutes + (r.sessions - 1) * SESSION_BREAK_MINUTES,
           title: r.title,
           goalTitle: r.goalTitle,
           reasonText: r.reason,

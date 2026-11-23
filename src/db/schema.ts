@@ -260,7 +260,10 @@ export const planItems = pgTable(
     /** 1..3, the number shown in the message and in callback_data. */
     slot: smallint("slot").notNull(),
     startMinute: smallint("start_minute").notNull(),
+    /** Work minutes (breaks excluded). */
     minutes: smallint("minutes").notNull(),
+    /** Work sessions; the item spans minutes + (sessions - 1) × SESSION_BREAK_MINUTES. */
+    sessions: smallint("sessions").notNull().default(1),
     status: planItemStatus("status").notNull().default("pending"),
     /** Why the planner picked this task (shown to the user). */
     reason: text("reason").notNull(),

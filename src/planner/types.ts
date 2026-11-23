@@ -87,7 +87,12 @@ export interface PlannedItem {
   taskId: string;
   goalId: string;
   startMinute: number;
+  /** Work minutes (breaks not included). */
   minutes: number;
+  /** Number of work sessions the minutes are split into. */
+  sessions: number;
+  /** Wall-clock length: work + breaks between sessions. The item ends at startMinute + spanMinutes. */
+  spanMinutes: number;
   /** True when only part of the task fits today (time-boxed). */
   isPartial: boolean;
   inFocusWindow: boolean;

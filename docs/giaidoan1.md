@@ -91,7 +91,7 @@ Quy tắc bảo vệ:
 
 ### Bước 4. `fitIntoSlots`: xếp giờ (khoảng 4 giờ)
 1. Việc của mục tiêu ưu tiên cao được xếp trước, vào **khung giờ tập trung** nếu có.
-2. Mỗi việc dài tối đa bằng **một phiên** (25, 50 hoặc 90 phút, theo hồ sơ). Việc dài hơn khoảng trống hoặc dài hơn một phiên thì xếp theo **hộp thời gian**: chỉ làm phần vừa chỗ, phần còn lại để lần sau (`remaining_minutes`).
+2. ~~Mỗi việc dài tối đa bằng một phiên.~~ **Đã đổi ngày 2026-11-23:** mỗi việc được xếp **đủ số phút đã đặt**, chia thành các phiên (25, 50 hoặc 90 phút), nghỉ 10 phút giữa các phiên. Chỉ khi không đủ chỗ mới xếp theo **hộp thời gian**: làm phần vừa chỗ, phần còn lại để lần sau (`remaining_minutes`). Xem `decisions.md`.
 3. Tổng thời gian được xếp **không quá 65% thời gian rảnh** của ngày.
 4. Không đủ chỗ thì xếp ít việc hơn và trả về câu báo, ví dụ "Hôm nay lịch kín, mình chỉ xếp 2 việc." Không nhét cho đủ 3.
 5. Tạo một dòng giải thích cách xếp cho cả tin, ví dụ: "Xếp vào buổi sáng theo giờ tập trung của bạn, mỗi phiên 50 phút."
@@ -276,4 +276,9 @@ Trong `src/bot/`:
     - Đọc việc và thói quen song song.
   - Sau khi sửa: gọi `/api/cron/tick` (có đọc DB) mất khoảng 0,3 đến 0,5 giây tính cả mạng từ Việt Nam.
   - Thêm `scripts/inspect-today.ts` (xem trạng thái hôm nay) và `scripts/debug-callback.ts` (thử bấm nút trên DB thật, không gửi Telegram).
-- **Ghi chú cần chỉnh:** việc 60 phút với phiên 50 phút bị cắt thành 50 + 10. Đề xuất: nếu phần còn lại dưới 15 phút thì làm luôn trong buổi đó. Chờ chủ dự án đồng ý.
+- **Phản hồi thứ hai: chia việc chưa đúng ý.** Phiên 50 phút đang bị dùng làm giới hạn độ dài việc, nên một ngày chỉ khoảng 150 phút. Đã đổi: việc được xếp đủ thời lượng, chia phiên kèm nghỉ 10 phút (xem `decisions.md`).
+  - Sửa: `fit.ts` (`sessionsFor`, `spanFor`, cắt việc chỉ khi không đủ chỗ), `validate.ts` (kiểm tra chồng giờ theo cả giờ nghỉ), tin nhắn hiện giờ kết thúc kèm dòng "2 phiên, nghỉ 10 phút giữa các phiên".
+  - Migration `0002_plan_item_sessions` (thêm cột `plan_items.sessions`), đã áp lên Supabase **trước** khi deploy code.
+  - Có 86/86 test qua, `smoke-db.ts` đạt. Xem trước Thứ ba 24/11: "Viết bản nháp chương 3" được xếp đủ 90 phút (11:40–13:20, 2 phiên), sau giờ học.
+  - Đề xuất "làm luôn nếu phần dư dưới 15 phút" không còn cần, vì việc không bị cắt theo phiên nữa.
+  - Dữ liệu cũ: tin ngày 23/11 tạo theo cách chia cũ. Chủ dự án tick việc 1 (50/60 phút), nên "Writing Task 2" còn dư 10 phút.

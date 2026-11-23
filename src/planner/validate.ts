@@ -15,13 +15,14 @@ export function validatePlan(
   const sorted = [...items].sort((a, b) => a.startMinute - b.startMinute);
 
   sorted.forEach((item, i) => {
-    const end = item.startMinute + item.minutes;
+    const end = item.startMinute + item.spanMinutes;
     if (item.minutes <= 0) errors.push(`item ${item.slot}: non-positive length`);
+    if (item.spanMinutes < item.minutes) errors.push(`item ${item.slot}: span shorter than work`);
     if (!freeSlots.some((s) => item.startMinute >= s.start && end <= s.end)) {
       errors.push(`item ${item.slot}: outside free time`);
     }
     const prev = sorted[i - 1];
-    if (prev && item.startMinute < prev.startMinute + prev.minutes) {
+    if (prev && item.startMinute < prev.startMinute + prev.spanMinutes) {
       errors.push(`item ${item.slot}: overlaps item ${prev.slot}`);
     }
   });

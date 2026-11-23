@@ -2,6 +2,20 @@
 
 > Mỗi quyết định gồm: bối cảnh, lựa chọn, lý do, ngày. Quyết định mới thêm lên trên cùng.
 
+## 2026-11-23 · Phiên làm việc là nhịp, không phải giới hạn độ dài việc
+
+**Bối cảnh:** bản đầu của bộ xếp giờ cắt mỗi việc tối đa bằng một phiên (50 phút). Việc 90 phút bị chia sang nhiều ngày, nên mỗi ngày chỉ khoảng 150 phút làm việc. Chủ dự án thấy quá thưa.
+
+**Lựa chọn:**
+- Mỗi việc được xếp **đủ số phút đã đặt** (`remaining_minutes`) trong ngày.
+- **Độ dài phiên** (25, 50, 90) dùng để chia nhịp: việc 90 phút với phiên 50 thành **50 + 40**, nghỉ **10 phút** ở giữa, nằm liền trong một khoảng trống.
+- Việc chỉ bị cắt (hộp thời gian) khi không khoảng trống nào chứa đủ các phiên kèm giờ nghỉ, hoặc khi hết hạn mức 65% thời gian rảnh. Giờ nghỉ không tính vào hạn mức.
+- `plan_items` thêm cột `sessions` (migration `0002`). Giờ kết thúc = giờ bắt đầu + số phút làm + (số phiên − 1) × 10.
+
+**Lý do:** tránh lịch quá thưa (việc dài bị chia vụn qua nhiều ngày) và quá dày (làm liền không nghỉ).
+
+**Thay thế:** quyết định #9 (hộp thời gian) vẫn đúng, chỉ áp dụng khi không đủ chỗ.
+
 ## 2026-11-23 · Qua cổng giai đoạn 0; AI tạo lộ trình là công cụ phụ
 
 **Bối cảnh:** chủ dự án đọc 10 lộ trình do `roadmap.v1` tạo (model `gpt-6.2-sol`) và thấy khá ổn, đủ cho MVP.

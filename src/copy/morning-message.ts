@@ -5,6 +5,7 @@
 import type { OutgoingMessage } from "@/channels/types";
 import { encodeTaskCallback } from "@/lib/callback-data";
 import { formatHHmm, weekdayOfDateKey } from "@/lib/time";
+import { SESSION_BREAK_MINUTES } from "@/planner/fit";
 import type { DailyPlanResult, PickReason, PlanNote } from "@/planner/types";
 
 export const WEEKDAY_NAMES = [
@@ -22,7 +23,11 @@ const NUMBER_MARKS = ["①", "②", "③"] as const;
 export interface MorningItemView {
   slot: 1 | 2 | 3;
   startMinute: number;
+  /** Work minutes. */
   minutes: number;
+  sessions: number;
+  /** Work + breaks; the item ends at startMinute + spanMinutes. */
+  spanMinutes: number;
   title: string;
   goalTitle: string;
   /** Pre-rendered reason line (stored in plan_items.reason). */
@@ -88,12 +93,18 @@ export function renderMorningMessage(view: MorningMessageView): OutgoingMessage 
   const lines: string[] = [`<b>3 việc quan trọng nhất · ${formatDayTitle(view.dateKey)}</b>`, ""];
 
   for (const item of view.items) {
-    const time = `${formatHHmm(item.startMinute)}–${formatHHmm(item.startMinute + item.minutes)}`;
+    const time = `${formatHHmm(item.startMinute)}–${formatHHmm(item.startMinute + item.spanMinutes)}`;
     const mark = item.done ? "✓" : NUMBER_MARKS[item.slot - 1];
     const title = item.done ? `<s>${esc(item.title)}</s>` : esc(item.title);
-    const partial = item.isPartial ? ` · làm ${item.minutes} phút trước` : "";
     lines.push(`${mark} <b>${time}</b> · ${title}`);
-    lines.push(`    <i>${esc(item.goalTitle)} · ${esc(item.reasonText)}${partial}</i>`);
+    lines.push(`    <i>${esc(item.goalTitle)} · ${esc(item.reasonText)}</i>`);
+    const detail = [
+      item.sessions > 1
+        ? `${item.sessions} phiên, nghỉ ${SESSION_BREAK_MINUTES} phút giữa các phiên`
+        : "",
+      item.isPartial ? `hôm nay làm ${item.minutes} phút, phần còn lại để hôm sau` : "",
+    ].filter(Boolean);
+    if (detail.length > 0) lines.push(`    <i>${detail.join(" · ")}</i>`);
   }
 
   if (view.habits.length > 0) {

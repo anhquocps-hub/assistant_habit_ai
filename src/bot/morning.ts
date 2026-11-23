@@ -60,6 +60,7 @@ async function sendOne(
       taskId: i.taskId,
       startMinute: i.startMinute,
       minutes: i.minutes,
+      sessions: i.sessions,
       reason: renderReason(i.reason),
     })),
   });

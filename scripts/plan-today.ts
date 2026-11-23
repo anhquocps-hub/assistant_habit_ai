@@ -39,6 +39,8 @@ async function main() {
       slot: i.slot,
       startMinute: i.startMinute,
       minutes: i.minutes,
+      sessions: i.sessions,
+      spanMinutes: i.spanMinutes,
       title: loaded.taskTitles[i.taskId] ?? "?",
       goalTitle: loaded.goalTitles[i.goalId] ?? "?",
       reasonText: renderReason(i.reason),

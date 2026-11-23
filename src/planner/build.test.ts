@@ -16,9 +16,9 @@ function input(overrides: Partial<PlannerInput> = {}): PlannerInput {
   };
 }
 
-function overlaps(items: { startMinute: number; minutes: number }[]): boolean {
+function overlaps(items: { startMinute: number; spanMinutes: number }[]): boolean {
   const s = [...items].sort((a, b) => a.startMinute - b.startMinute);
-  return s.some((x, i) => i > 0 && x.startMinute < s[i - 1]!.startMinute + s[i - 1]!.minutes);
+  return s.some((x, i) => i > 0 && x.startMinute < s[i - 1]!.startMinute + s[i - 1]!.spanMinutes);
 }
 
 describe("buildDailyPlan", () => {
@@ -45,7 +45,7 @@ describe("buildDailyPlan", () => {
       }),
     );
     for (const i of plan.items) {
-      const end = i.startMinute + i.minutes;
+      const end = i.startMinute + i.spanMinutes;
       expect(i.startMinute).toBeGreaterThanOrEqual(t("18:10"));
       expect(end <= t("18:50") || i.startMinute >= t("19:40")).toBe(true);
     }
@@ -66,9 +66,45 @@ describe("buildDailyPlan", () => {
     expect(plan.notes).toContainEqual({ code: "fewer_items", planned: 1, wanted: 3 });
   });
 
-  it("time-boxes a task longer than the session", () => {
+  it("plans a task longer than one session in full, split into sessions with breaks", () => {
     const plan = buildDailyPlan(input({ goals: [goal("a", 1, [task(120)])] }));
-    expect(plan.items[0]).toMatchObject({ minutes: 50, isPartial: true });
+    // 120 = 50 + 50 + 20, two 10-minute breaks -> 07:00–09:20.
+    expect(plan.items[0]).toMatchObject({
+      startMinute: t("07:00"),
+      minutes: 120,
+      sessions: 3,
+      spanMinutes: 140,
+      isPartial: false,
+    });
+  });
+
+  it("gives the next task room after a multi-session task", () => {
+    const plan = buildDailyPlan(
+      input({ goals: [goal("a", 1, [task(90)]), goal("b", 2, [task(60)])] }),
+    );
+    const [first, second] = plan.items;
+    expect(first).toMatchObject({ startMinute: t("07:00"), minutes: 90, spanMinutes: 100 });
+    // 08:40 end + 10-minute gap.
+    expect(second?.startMinute).toBe(t("08:50"));
+  });
+
+  it("cuts a task only when no gap fits its sessions and breaks", () => {
+    const plan = buildDailyPlan(
+      input({
+        profile: profile({ focusStartMinute: null, focusEndMinute: null }),
+        blocks: [block("07:20", "08:00"), block("09:00", "23:00")],
+        goals: [goal("a", 1, [task(120)])],
+      }),
+    );
+    // Free 06:00–07:10 (70) + 08:10–08:50 (40), budget 70. 70 work needs 80 with a break;
+    // 60 = 50 + 10 with one break fits exactly in 70.
+    expect(plan.items[0]).toMatchObject({
+      startMinute: t("06:00"),
+      minutes: 60,
+      sessions: 2,
+      spanMinutes: 70,
+      isPartial: true,
+    });
   });
 
   it("time-boxes a task longer than any free gap", () => {
@@ -107,7 +143,7 @@ describe("buildDailyPlan", () => {
       input({ profile: profile({ sleepMinute: t("01:00") }), blocks: [block("06:00", "20:00")] }),
     );
     expect(plan.items.length).toBeGreaterThan(0);
-    expect(plan.items.every((i) => i.startMinute + i.minutes <= 1440)).toBe(true);
+    expect(plan.items.every((i) => i.startMinute + i.spanMinutes <= 1440)).toBe(true);
   });
 
   it("lists today's habits in time order, untimed last", () => {
@@ -152,6 +188,8 @@ describe("validatePlan", () => {
       goalId: "g",
       startMinute: t("06:30"),
       minutes: 60,
+      sessions: 1,
+      spanMinutes: 60,
       isPartial: false,
       inFocusWindow: false,
       reason: {

@@ -7,6 +7,11 @@
 export const USABLE_FREE_TIME_RATIO = 0.65;
 /** Required/capacity above this ratio is reported as "tight". */
 export const TIGHT_RATIO = 0.85;
+/**
+ * "Insufficient" only when the roadmap needs more than capacity + 10%: AI estimates are rough and
+ * phase totals often round up to whole weeks (giaidoan0.md 2b: most false alarms were 1–10% over).
+ */
+export const INSUFFICIENT_RATIO = 1.1;
 
 export type FeasibilityStatus = "ok" | "tight" | "insufficient" | "deadline_passed";
 
@@ -45,7 +50,7 @@ export function checkFeasibility(input: FeasibilityInput): FeasibilityResult {
 
   let status: FeasibilityStatus;
   if (input.daysLeft <= 0) status = "deadline_passed";
-  else if (ratio > 1) status = "insufficient";
+  else if (ratio > INSUFFICIENT_RATIO) status = "insufficient";
   else if (ratio > TIGHT_RATIO || overloadedWeeks.length > 0) status = "tight";
   else status = "ok";
 

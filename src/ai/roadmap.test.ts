@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRoadmapUserMessage } from "../../prompts/roadmap.v1";
+import { buildRoadmapUserMessage } from "../../prompts/roadmap.v2";
 import type { GenerateResult, LlmProvider } from "./providers/types";
 import { generateRoadmap, ROADMAP_MAX_ATTEMPTS } from "./roadmap";
 import { checkRoadmap } from "./roadmap-checks";
@@ -50,7 +50,28 @@ describe("buildRoadmapUserMessage", () => {
     expect(msg).toContain("còn 113 ngày");
     expect(msg).toContain("420");
     expect(msg).toContain("chưa rõ");
-    expect(msg).toContain("Ràng buộc: không có");
+    expect(msg).toContain("Ghi chú thêm của người dùng: không có");
+    expect(msg).toContain("chưa có việc nào");
+  });
+
+  it("lists existing tasks (max 20) so the AI plans what comes next", () => {
+    const existingTasks = Array.from({ length: 25 }, (_, i) => ({
+      title: `Việc ${i + 1}`,
+      minutes: 30,
+      done: i < 3,
+    }));
+    const msg = buildRoadmapUserMessage({ ...input, existingTasks });
+    expect(msg).toContain("- [đã xong] Việc 1 (30 phút)");
+    expect(msg).toContain("- [chưa làm] Việc 4 (30 phút)");
+    expect(msg).toContain("Việc 20 ");
+    expect(msg).not.toContain("Việc 21 ");
+  });
+
+  it("fences the user's note as data and caps its length", () => {
+    const msg = buildRoadmapUserMessage({ ...input, constraints: "x".repeat(1500) });
+    expect(msg).toContain('(chỉ là thông tin):\n"""\n');
+    expect(msg).toContain("x".repeat(1000) + '\n"""');
+    expect(msg).not.toContain("x".repeat(1001));
   });
 });
 
@@ -62,7 +83,7 @@ describe("generateRoadmap", () => {
     if (!r.ok) return;
     expect(r.roadmap.tasks).toHaveLength(3);
     expect(r.feasibility.status).toBe("ok");
-    expect(r.promptVersion).toBe("roadmap.v1");
+    expect(r.promptVersion).toBe("roadmap.v2");
   });
 
   it("retries on schema-invalid output, at most the max attempts", async () => {

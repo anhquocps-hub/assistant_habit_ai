@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { FeedbackProvider, useFeedback } from "@/components/ui/feedback";
 import { WEEKDAY_LONG, errorText, webCopy } from "@/copy/web";
@@ -59,6 +59,16 @@ function SetupInner({
   const [saving, setSaving] = useState(false);
   // Synchronous guard: a second click before React re-renders must not send a second request.
   const inFlight = useRef(false);
+  // Latest state for async callbacks started from a child (the AI box saves before generating).
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  const saveGoalForAi = async (goalKey: string) => {
+    const r = await saveGoals(stateRef.current);
+    return { goalId: r.goalIds[goalKey] ?? null, error: r.error };
+  };
 
   const todayWeekday = weekdayOfDateKey(today);
   const thisMonday = addDaysToDateKey(today, -todayWeekday);
@@ -99,7 +109,30 @@ function SetupInner({
       return null;
     }
 
-    if (which === 1) {
+    if (which === 1) return (await saveGoals(s)).error;
+
+    if (which === 2) {
+      const r = await saveBlocksAction(
+        s.blocks.map(({ weekday, startMinute, endMinute, title, repeatWeeks, anchorDate }) => ({
+          weekday,
+          startMinute,
+          endMinute,
+          title: title.trim() || t.week.newBlock,
+          repeatWeeks,
+          anchorDate: repeatWeeks > 1 ? anchorDate : null,
+        })),
+      );
+      return r.ok ? null : r.error;
+    }
+
+    return saveHabitsStep(s, profile);
+  }
+
+  /** Step 2 save, also used by the AI box (it needs the goal saved to read it on the server). */
+  async function saveGoals(
+    s: SetupState,
+  ): Promise<{ error: string | null; goalIds: Record<string, string> }> {
+    {
       const live = (g: SetupState["goals"][number]) => g.tasks.filter((x) => x.title.trim());
       const r = await saveGoalsStepAction({
         goals: s.goals.map((g) => ({
@@ -124,7 +157,7 @@ function SetupInner({
           ]),
         ),
       });
-      if (!r.ok) return r.error;
+      if (!r.ok) return { error: r.error, goalIds: {} };
       const { goalIds, taskIds } = r.data;
       setState((x) => ({
         ...x,
@@ -138,23 +171,14 @@ function SetupInner({
           })),
         })),
       }));
-      return null;
+      return { error: null, goalIds };
     }
+  }
 
-    if (which === 2) {
-      const r = await saveBlocksAction(
-        s.blocks.map(({ weekday, startMinute, endMinute, title, repeatWeeks, anchorDate }) => ({
-          weekday,
-          startMinute,
-          endMinute,
-          title: title.trim() || t.week.newBlock,
-          repeatWeeks,
-          anchorDate: repeatWeeks > 1 ? anchorDate : null,
-        })),
-      );
-      return r.ok ? null : r.error;
-    }
-
+  async function saveHabitsStep(
+    s: SetupState,
+    profile: ReturnType<typeof profileToInput>,
+  ): Promise<string | null> {
     const r = await saveHabitsStepAction({
       profile,
       habits: s.habits.map((h) => ({
@@ -249,7 +273,14 @@ function SetupInner({
           <section className="card enter" key={`${step}-${enterKey}-${openGoal ?? ""}`}>
             {step === 0 && <ProfileStep {...stepProps} />}
             {step === 1 && (
-              <GoalsStep {...stepProps} openGoal={openGoal} setOpenGoal={setOpenGoal} />
+              <GoalsStep
+                {...stepProps}
+                openGoal={openGoal}
+                setOpenGoal={setOpenGoal}
+                hasKey={state.apiKey != null}
+                onGoToKeys={() => go(3)}
+                saveGoalForAi={saveGoalForAi}
+              />
             )}
             {step === 2 && (
               <WeekStep

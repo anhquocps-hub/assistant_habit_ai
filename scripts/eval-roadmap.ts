@@ -22,7 +22,7 @@ import {
   ROADMAP_SYSTEM_PROMPT,
   buildRoadmapUserMessage,
   type RoadmapPromptInput,
-} from "../prompts/roadmap.v1";
+} from "../prompts/roadmap.v2";
 import { providerFromEnv } from "../src/ai/providers/from-env";
 import { generateRoadmap, usableWeeklyMinutes, type RoadmapResult } from "../src/ai/roadmap";
 import { daysBetween } from "../src/lib/time";

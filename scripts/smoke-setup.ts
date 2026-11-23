@@ -14,9 +14,12 @@ import {
   saveLlmKey,
   setLinkCode,
 } from "../src/db/accounts";
+import { proposeRoadmap } from "../src/ai/propose";
+import type { GenerateResult } from "../src/ai/providers/types";
 import { getDb } from "../src/db/client";
+import { loadGoalForAi, loadUserKey, saveGeneration } from "../src/db/roadmap-repo";
 import { createPlanRepo } from "../src/db/plan-repo";
-import { llmKeys, tasks, users } from "../src/db/schema";
+import { llmKeys, roadmapGenerations, tasks, users } from "../src/db/schema";
 import {
   loadSetup,
   saveBlocks,
@@ -303,6 +306,75 @@ async function main() {
     check(
       summary?.last4 === "3456" && !("ciphertext" in (summary ?? {})),
       "loadSetup: chỉ trả 4 ký tự cuối, không trả key",
+    );
+
+    // ---- Phase 3: estimate flag, AI goal context, generation log (fake model, no cost) ----
+    await saveTasks(db, u.id, g.a!, [
+      {
+        id: null,
+        key: "e1",
+        title: "Việc AI đề xuất",
+        estimatedMinutes: 45,
+        done: false,
+        isEstimate: true,
+      },
+    ]);
+    const est = (await loadSetup(db, u.id)).goals.find((x) => x.id === g.a)!.tasks[0]!;
+    check(est.isEstimate === true, "saveTasks: lưu được cờ 'ước tính'");
+
+    const forAi = await loadGoalForAi(db, u.id, g.a!);
+    check(
+      forAi?.rank === 1 && forAi.activeCount === 2,
+      "loadGoalForAi: đúng thứ hạng (ưu tiên 2 trên 2 mục tiêu)",
+    );
+    check(
+      (await loadGoalForAi(db, fresh.id, g.a!)) === null,
+      "loadGoalForAi: người khác không đọc được mục tiêu này",
+    );
+    check(
+      (await loadUserKey(db, u.id))?.baseUrl === "https://gateway.example/v1",
+      "loadUserKey: đọc được key đã lưu",
+    );
+
+    const fake = {
+      id: "openai" as const,
+      model: "fake",
+      async generate<T>(): Promise<GenerateResult<T>> {
+        return {
+          ok: true,
+          model: "fake",
+          raw: {},
+          usage: { inputTokens: 1, outputTokens: 1 },
+          data: {
+            tasks: [{ title: "Viết 1 đoạn mở bài Task 2", minutes: 40, week: 1 }],
+            later_phases: [{ title: "Luyện đề", purpose: "Đủ 4 kỹ năng", estimated_minutes: 600 }],
+            assumptions: [],
+          } as T,
+        };
+      },
+    };
+    const schedule = (
+      await createPlanRepo(db).loadPlannerInput(u.id, "2026-11-24", "Asia/Ho_Chi_Minh")
+    ).input;
+    const proposed = await proposeRoadmap({
+      provider: fake,
+      goal: forAi!,
+      schedule,
+      today: "2026-11-24",
+      note: null,
+    });
+    check(
+      proposed.ok && proposed.proposal.weeklyMinutes > 0,
+      "proposeRoadmap: tính giờ rảnh từ lịch thật trong DB",
+    );
+    await saveGeneration(db, u.id, g.a!, proposed.record);
+    const gens = await db
+      .select()
+      .from(roadmapGenerations)
+      .where(eq(roadmapGenerations.userId, u.id));
+    check(
+      gens.length === 1 && gens[0]!.promptVersion === "roadmap.v2",
+      "saveGeneration: ghi lịch sử với phiên bản prompt",
     );
 
     await deleteAllUserData(db, u.id);

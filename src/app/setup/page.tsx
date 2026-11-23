@@ -5,6 +5,9 @@ import { toDateKey } from "@/lib/time";
 import { requireUser } from "@/server/session";
 import { SetupApp } from "./setup-app";
 
+// Server Actions on this page include "Tạo lộ trình bằng AI", which can take 20–60 s.
+export const maxDuration = 120;
+
 export default function SetupPage() {
   // Reading the session is request-time data: with Cache Components it must sit in Suspense.
   return (

@@ -28,6 +28,14 @@ describe("checkFeasibility", () => {
     expect(r.overloadedWeeks).toEqual([1]);
   });
 
+  it("treats up to 10% over capacity as tight, not insufficient", () => {
+    // capacity 3900; 4290 is exactly +10%.
+    expect(checkFeasibility({ ...base, laterPhaseMinutes: 4290 - 700 }).status).toBe("tight");
+    expect(checkFeasibility({ ...base, laterPhaseMinutes: 4300 - 700 }).status).toBe(
+      "insufficient",
+    );
+  });
+
   it("is insufficient when required exceeds capacity", () => {
     expect(checkFeasibility({ ...base, laterPhaseMinutes: 5000 }).status).toBe("insufficient");
   });

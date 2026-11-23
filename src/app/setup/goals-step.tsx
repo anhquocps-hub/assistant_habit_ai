@@ -15,6 +15,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { useFeedback } from "@/components/ui/feedback";
 import { webCopy } from "@/copy/web";
 import { addDaysToDateKey, toDateKey } from "@/lib/time";
+import { AiBox } from "./ai-box";
 import { ImportBox } from "./import-box";
 import { newKey, type GoalDraft, type GoalStatus, type TaskDraft } from "./model";
 import type { StepProps } from "./setup-app";
@@ -27,7 +28,16 @@ export function GoalsStep({
   setState,
   openGoal,
   setOpenGoal,
-}: StepProps & { openGoal: string | null; setOpenGoal: (k: string | null) => void }) {
+  hasKey,
+  onGoToKeys,
+  saveGoalForAi,
+}: StepProps & {
+  openGoal: string | null;
+  setOpenGoal: (k: string | null) => void;
+  hasKey: boolean;
+  onGoToKeys: () => void;
+  saveGoalForAi: (goalKey: string) => Promise<{ goalId: string | null; error: string | null }>;
+}) {
   const { toast, confirm } = useFeedback();
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const active = state.goals.filter((g) => g.status === "active");
@@ -115,6 +125,9 @@ export function GoalsStep({
       <TaskList
         goal={opened}
         defaultMinutes={state.profile.session}
+        hasKey={hasKey}
+        onGoToKeys={onGoToKeys}
+        saveGoal={() => saveGoalForAi(opened.key)}
         colorIndex={Math.max(0, active.indexOf(opened))}
         onChange={(tasks) => update(opened.key, { tasks })}
         onBack={() => setOpenGoal(null)}
@@ -374,12 +387,18 @@ const tt = webCopy.tasks;
 function TaskList({
   goal,
   defaultMinutes,
+  hasKey,
+  onGoToKeys,
+  saveGoal,
   colorIndex,
   onChange,
   onBack,
 }: {
   goal: GoalDraft;
   defaultMinutes: number;
+  hasKey: boolean;
+  onGoToKeys: () => void;
+  saveGoal: () => Promise<{ goalId: string | null; error: string | null }>;
   colorIndex: number;
   onChange: (tasks: TaskDraft[]) => void;
   onBack: () => void;
@@ -538,6 +557,25 @@ function TaskList({
           {tt.add}
         </button>
       </div>
+      <AiBox
+        hasKey={hasKey}
+        hasTasks={tasks.some((x) => x.title.trim())}
+        doneCount={doneCount}
+        onGoToKeys={onGoToKeys}
+        saveGoal={saveGoal}
+        onApply={(proposed, mode) => {
+          const added: TaskDraft[] = proposed.map((p) => ({
+            key: newKey(),
+            id: null,
+            title: p.title,
+            minutes: p.minutes,
+            done: false,
+            remaining: null,
+            isEstimate: true,
+          }));
+          onChange(mode === "append" ? [...tasks, ...added] : added);
+        }}
+      />
       <ImportBox
         defaultMinutes={defaultMinutes}
         doneCount={doneCount}

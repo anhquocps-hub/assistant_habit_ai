@@ -3,7 +3,7 @@ import {
   ROADMAP_SYSTEM_PROMPT,
   buildRoadmapUserMessage,
   type RoadmapPromptInput,
-} from "../../prompts/roadmap.v1";
+} from "../../prompts/roadmap.v2";
 import {
   USABLE_FREE_TIME_RATIO,
   checkFeasibility,

@@ -70,7 +70,9 @@ Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
 
 Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
-> Kế hoạch thực thi chi tiết: [giaidoan2.md](giaidoan2.md) (chờ duyệt, 2026-11-23).
+> Kế hoạch thực thi chi tiết và nhật ký: [giaidoan2.md](giaidoan2.md).
+> **Trạng thái (2026-11-23): phần code đã xong và đã deploy** (`136d8a1`). Có 119 test qua, kiểm tra trên Supabase thật đạt 21/21 bước. Còn: 👤 cấu hình Supabase Auth và biến môi trường trên Vercel, thử đăng nhập thật, tự thử bằng email khác.
+> Thay đổi so với danh sách dưới: API key hỗ trợ cả Claude, OpenAI và cổng riêng (đã chốt); dán danh sách việc vẫn ở giai đoạn 3.
 
 **Việc cần làm**
 - [ ] Đăng nhập (Supabase Auth) và bảo vệ trang.

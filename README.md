@@ -2,6 +2,19 @@
 
 Bot Telegram nhắn 3 việc quan trọng nhất mỗi sáng và chốt ngày mỗi tối. Tài liệu dự án nằm trong [docs/](docs/).
 
+## Địa chỉ
+
+| Thứ                               | Địa chỉ                                                      |
+| --------------------------------- | ------------------------------------------------------------ |
+| App (Vercel, production)          | https://assistanthabitai.vercel.app                          |
+| Webhook Telegram                  | https://assistanthabitai.vercel.app/api/telegram/webhook     |
+| Cron mỗi phút (cần `CRON_SECRET`) | https://assistanthabitai.vercel.app/api/cron/tick            |
+| Mã nguồn                          | https://github.com/anhquocps-hub/assistant_habit_ai          |
+| Bot Telegram                      | https://t.me/Yuyhaq_bot                                      |
+| Bảng điều khiển                   | Vercel: project `assistanthabitai` · Supabase: dự án của bạn |
+
+Biến môi trường trên Vercel: `DATABASE_URL` (Transaction pooler, cổng 6543), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`. Giá trị không ghi ở đây.
+
 ## Chạy ở máy
 
 Cần Node 22 trở lên.

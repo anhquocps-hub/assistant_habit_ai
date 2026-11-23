@@ -256,3 +256,12 @@ Trong `src/bot/`:
 6. **Thêm 2 script** chưa có trong kế hoạch: `plan-today.ts` và `smoke-db.ts`.
 
 **Còn lại (cần bạn):** deploy Vercel (bước 0), bật `pg_cron` và `pg_net` rồi chạy SQL (bước 10), điền `seed-me.json` (bước 12), dùng thật 3 ngày (bước 13).
+
+### 2026-11-23: nạp dữ liệu và deploy
+
+- **Bước 12 xong.** Nạp `seed-me.json`: 5 khối bận, 2 thói quen, 2 mục tiêu, 3 việc. Lần đầu báo lỗi vì giờ ghi `"6:00"` thay vì `"06:00"`. `plan-today.ts` cho kết quả hợp lý: 3 việc trong khung tập trung, không đè lịch học.
+- **Bước 0 xong.** Deploy tại **https://assistanthabitai.vercel.app**, webhook đã trỏ tới `/api/telegram/webhook`, `/start` trả lời đúng.
+- Kiểm tra từ bên ngoài:
+  - `/api/cron/tick` không có secret hoặc sai secret trả 401; đúng secret trả 200 `{"due":0,...}`, tức Vercel đọc được DB.
+  - Webhook không có secret trả 401.
+- **Ghi chú cần chỉnh:** việc 60 phút với phiên 50 phút bị cắt thành 50 + 10. Đề xuất: nếu phần còn lại dưới 15 phút thì làm luôn trong buổi đó. Chờ chủ dự án đồng ý.

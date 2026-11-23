@@ -1,6 +1,6 @@
 # Giai đoạn 4: Tin tối và chốt ngày
 
-> Trạng thái: **ĐANG LÀM. Đã duyệt ngày 2026-11-23** (câu trả lời ở cuối mục 8). Kế hoạch gốc: mục 7 của [05-lo-trinh.md](05-lo-trinh.md).
+> Trạng thái: **CODE XONG, ĐÃ DEPLOY (`23ca219`). Chờ kiểm tra lúc 06:30 ngày 24/11.** Đã duyệt ngày 2026-11-23 (câu trả lời ở cuối mục 8). Nhật ký ở mục 9. Kế hoạch gốc: mục 7 của [05-lo-trinh.md](05-lo-trinh.md).
 > Thời gian dự kiến: khoảng 1,5 tuần, 20 giờ làm. Khi bắt đầu, nhật ký ghi ở **mục 9** cuối file.
 > Quy tắc sản phẩm: mục 8 file 01 (Tin 2, Khóa tin). Khuôn tin: mục 9 file 02. Quy ước bot: mục 10 file 03.
 
@@ -166,4 +166,34 @@ Hỏi ở tin sáng mai: Thiền 22:30
 
 ## 9. Nhật ký thực hiện
 
-*(Chưa bắt đầu.)*
+### 2026-11-23: code xong, đã deploy (`23ca219`), chờ kiểm tra sáng 24/11
+
+**Đã làm (bước 1 đến 8):**
+
+| Phần | File |
+|---|---|
+| Nút `e:` (Xong, Hoãn, Bỏ, bỏ chọn) và `h:` (thói quen, 49 byte) | `lib/callback-data.ts` |
+| Tin tối, thẻ trạng thái, hàng nút. Tin sáng thêm "Thói quen hôm qua" và dạng đã khóa | `copy/evening-message.ts`, `copy/morning-message.ts` |
+| Đổi trạng thái việc dùng chung một hàm (trừ phút, đếm hoãn, bỏ hẳn) | `bot/item-transition.ts` |
+| Repo thêm các hàm tin tối, thói quen, chốt ngày (bản Drizzle và bản giả) | `db/plan-repo.ts`, `bot/fake-repo.ts` |
+| Gửi tin tối, khóa tin sáng | `bot/evening.ts` |
+| Chốt ngày cũ | `bot/close-day.ts` |
+| Một hàm xử lý cho cả 3 loại nút (thay `task-callback.ts`) | `bot/callback.ts` |
+| Mỗi phút: tin sáng → chốt ngày cũ → tin tối | `bot/tick.ts` |
+| Web: mục "Đã bỏ (n)" có nút Khôi phục; xem trước Tin sáng / Tin tối | `app/setup/*` |
+| Script: `set-message-time.ts` (thay `set-morning-time.ts`), `inspect-today.ts` hiện tin tối và thói quen | `scripts/` |
+
+**Kiểm tra:**
+- 187 test qua (thêm luồng đủ ngày trên bản giả: gửi đúng giờ, không gửi trùng, khóa tin, bấm lặp, đếm hoãn, Bỏ rồi hôm sau không xếp lại, người lạ, ngày khác, chốt ngày, thói quen hỏi sáng hôm sau). Typecheck, lint, format, build, CI đều xanh.
+- `smoke-db.ts` trên Supabase thật: 38/38 bước, gồm cả tin tối, thói quen, hoãn, bỏ, chốt ngày.
+- `smoke-setup.ts`: thêm bước lưu việc đã bỏ và khôi phục.
+
+**Chạy thật:**
+- 21:59 tạm đặt giờ tin sáng của chủ dự án. Tin sáng gửi đi, và vì giờ tin tối 21:30 còn trong khung 30 phút nên tin tối gửi ngay trong cùng lượt. Tin sáng bị khóa, 2 thói quen được hỏi. Sau đó đặt lại giờ tin sáng 06:30.
+- Chủ dự án: "nhận được tin nhắn tối rồi, khá ổn".
+
+**Khác kế hoạch:**
+- Thứ tự mỗi phút đổi thành **tin sáng → chốt ngày cũ → tin tối** (kế hoạch ghi chốt trước). Như vậy ngày cũ được chốt ngay trong phút tin sáng hôm sau đi, không phải chờ thêm 1 phút.
+- Hôm trước không gửi được tin tối, hoặc bỏ qua vì không có gì để hỏi, thì khi chốt ngày chỉ bỏ nút ở tin sáng.
+
+**Còn lại:** 06:30 ngày 24/11 kiểm tra tin tối 23/11 đã khóa và không còn `pending` (`npx tsx scripts/inspect-today.ts <email> 2026-11-23`).

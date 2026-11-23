@@ -33,6 +33,7 @@
 - Ngày không có việc và không có thói quen thì **không gửi tin tối**, nhưng tin sáng vẫn được tính là đã khóa.
 - **Chốt ngày cũ không chạy lúc nửa đêm**, mà khi tin sáng hôm nay đã gửi, hoặc đã qua khung 30 phút của giờ tin sáng, hoặc ngày đó cũ hơn hôm qua. Lúc chốt: việc `pending` chuyển thành `unknown`, khóa tin tối.
 - Web có **xem trước tin tối** trong khung Telegram.
+- **Thứ tự mỗi phút: tin sáng → chốt ngày cũ → tin tối** (đổi khi làm, kế hoạch ghi chốt trước). Ngày cũ được chốt ngay trong phút tin sáng hôm sau đi.
 
 **Lý do:** đúng mục 8 file 01 (tin tối giữ nút đến khi tin sáng hôm sau gửi đi). Ba nút có nghĩa rõ ràng.
 

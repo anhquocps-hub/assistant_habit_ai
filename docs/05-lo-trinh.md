@@ -111,15 +111,17 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
 ## 7. Giai đoạn 4: Tin tối và chốt ngày (Tuần 7)
 
-> Kế hoạch thực thi chi tiết: [giaidoan4.md](giaidoan4.md) (chờ duyệt, 2026-11-23).
+> Kế hoạch thực thi chi tiết: [giaidoan4.md](giaidoan4.md).
+>
+> **Trạng thái (2026-11-23): phần code đã xong và đã deploy** (`23ca219`). 187 test qua, kiểm tra trên Supabase thật đạt hết các bước của một ngày. Chủ dự án đã nhận tin tối thật và thấy ổn. **Còn:** 06:30 sáng 24/11 xem tin tối hôm trước có tự khóa và DB có sạch không.
 
 **Việc cần làm**
-- [ ] Tin tối: tổng kết, hàng nút Xong, Hoãn, Bỏ cho từng việc, hàng nút thói quen.
-- [ ] Thói quen: tick ở tin tối; thói quen có giờ sau giờ tin tối chuyển sang hỏi ở tin sáng hôm sau.
-- [ ] Khóa tin cũ: xóa bàn phím tin sáng khi gửi tin tối; từ chối callback của tin đã khóa với thông báo ngắn; khóa tin tối khi tin sáng hôm sau gửi đi.
-- [ ] Trạng thái: không phản hồi ghi `unknown` (không phải `dropped`).
-- [ ] Việc hoãn được xếp lại ưu tiên ngày hôm sau; việc xong được đánh dấu trong lộ trình.
-- [ ] Kiểm thử: bấm hai lần, bấm tin cũ, người lạ bấm vào tin.
+- [x] Tin tối: tổng kết, hàng nút Xong, Hoãn, Bỏ cho từng việc, hàng nút thói quen.
+- [x] Thói quen: tick ở tin tối; thói quen có giờ sau giờ tin tối chuyển sang hỏi ở tin sáng hôm sau.
+- [x] Khóa tin cũ: xóa bàn phím tin sáng khi gửi tin tối; từ chối callback của tin đã khóa với thông báo ngắn; khóa tin tối khi tin sáng hôm sau gửi đi.
+- [x] Trạng thái: không phản hồi ghi `unknown` (không phải `dropped`).
+- [x] Việc hoãn được xếp lại ưu tiên ngày hôm sau; việc xong được đánh dấu trong lộ trình.
+- [x] Kiểm thử: bấm hai lần, bấm tin cũ, người lạ bấm vào tin.
 
 **Hoàn thành khi:** một ngày đủ vòng sáng, tối, sáng hôm sau chạy đúng, dữ liệu trạng thái trong DB sạch.
 

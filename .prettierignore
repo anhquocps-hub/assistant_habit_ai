@@ -1,0 +1,6 @@
+.next
+node_modules
+drizzle
+eval-results
+package-lock.json
+docs

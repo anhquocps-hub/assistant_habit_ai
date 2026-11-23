@@ -1,0 +1,294 @@
+/**
+ * Database schema (docs/04 §5, docs/03 §7).
+ * - Every table has id, created_at, updated_at.
+ * - User data carries user_id; goals, tasks, habits are soft-deleted (deleted_at).
+ * - Times of day are minutes since 00:00 (smallint); weekday 0 = Monday.
+ * - Every table has RLS enabled with NO policies: Supabase's Data API (anon/authenticated roles)
+ *   gets nothing. The server connects as `postgres` via DATABASE_URL and bypasses RLS.
+ *   Add policies only if the browser ever needs direct table access.
+ */
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+const softDelete = { deletedAt: timestamp("deleted_at", { withTimezone: true }) };
+
+export const llmProvider = pgEnum("llm_provider", ["anthropic", "openai", "google"]);
+export const goalStatus = pgEnum("goal_status", ["active", "waiting", "paused", "done"]);
+export const taskStatus = pgEnum("task_status", ["pending", "done", "dropped"]);
+export const habitStatus = pgEnum("habit_status", ["active", "waiting", "settled"]);
+export const habitLogStatus = pgEnum("habit_log_status", ["done", "unknown"]);
+export const dailyPlanStatus = pgEnum("daily_plan_status", ["sent", "closed"]);
+/** `partial` is reserved for after the MVP (docs/decisions.md #6). */
+export const planItemStatus = pgEnum("plan_item_status", [
+  "pending",
+  "done",
+  "postponed",
+  "dropped",
+  "unknown",
+]);
+
+/** `id` matches the Supabase Auth user id (auth.users.id). */
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  timeZone: text("time_zone").notNull().default("Asia/Ho_Chi_Minh"),
+  locale: text("locale").notNull().default("vi"),
+  telegramChatId: text("telegram_chat_id").unique(),
+  telegramLinkCode: text("telegram_link_code").unique(),
+  telegramLinkCodeExpiresAt: timestamp("telegram_link_code_expires_at", { withTimezone: true }),
+  ...timestamps,
+}).enableRLS();
+
+export const profiles = pgTable(
+  "profiles",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    wakeMinute: smallint("wake_minute").notNull(),
+    sleepMinute: smallint("sleep_minute").notNull(),
+    morningMessageMinute: smallint("morning_message_minute").notNull(),
+    eveningMessageMinute: smallint("evening_message_minute").notNull(),
+    focusStartMinute: smallint("focus_start_minute"),
+    focusEndMinute: smallint("focus_end_minute"),
+    sessionMinutes: smallint("session_minutes").notNull().default(50),
+    ...timestamps,
+  },
+  (t) => [
+    check("profiles_session_minutes_check", sql`${t.sessionMinutes} in (25, 50, 90)`),
+    check(
+      "profiles_minutes_range_check",
+      sql`${t.wakeMinute} between 0 and 1439 and ${t.sleepMinute} between 0 and 1439
+        and ${t.morningMessageMinute} between 0 and 1439 and ${t.eveningMessageMinute} between 0 and 1439`,
+    ),
+  ],
+).enableRLS();
+
+export const llmKeys = pgTable(
+  "llm_keys",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: llmProvider("provider").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+    iv: text("iv").notNull(),
+    authTag: text("auth_tag").notNull(),
+    keyVersion: smallint("key_version").notNull().default(1),
+    last4: text("last4").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("llm_keys_user_provider_idx").on(t.userId, t.provider)],
+).enableRLS();
+
+export const goals = pgTable(
+  "goals",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    deadline: date("deadline").notNull(),
+    currentLevel: text("current_level"),
+    priority: smallint("priority"),
+    status: goalStatus("status").notNull().default("waiting"),
+    ...timestamps,
+    ...softDelete,
+  },
+  (t) => [
+    index("goals_user_idx").on(t.userId),
+    check("goals_priority_check", sql`${t.priority} is null or ${t.priority} between 1 and 3`),
+    // Max 3 active goals is enforced in app code; one active goal per priority slot here.
+    uniqueIndex("goals_active_priority_idx")
+      .on(t.userId, t.priority)
+      .where(sql`${t.status} = 'active' and ${t.deletedAt} is null`),
+  ],
+).enableRLS();
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    estimatedMinutes: integer("estimated_minutes").notNull(),
+    /** Minutes still to do; decreases when a time-boxed part is marked done (decisions.md #9). */
+    remainingMinutes: integer("remaining_minutes").notNull(),
+    isEstimate: boolean("is_estimate").notNull().default(false),
+    position: integer("position").notNull(),
+    status: taskStatus("status").notNull().default("pending"),
+    postponeCount: smallint("postpone_count").notNull().default(0),
+    ...timestamps,
+    ...softDelete,
+  },
+  (t) => [
+    index("tasks_goal_position_idx").on(t.goalId, t.position),
+    check(
+      "tasks_minutes_check",
+      sql`${t.estimatedMinutes} > 0 and ${t.remainingMinutes} >= 0 and ${t.remainingMinutes} <= ${t.estimatedMinutes}`,
+    ),
+  ],
+).enableRLS();
+
+export const blocks = pgTable(
+  "blocks",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekday: smallint("weekday").notNull(),
+    startMinute: smallint("start_minute").notNull(),
+    endMinute: smallint("end_minute").notNull(),
+    title: text("title").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("blocks_user_weekday_idx").on(t.userId, t.weekday),
+    check("blocks_weekday_check", sql`${t.weekday} between 0 and 6`),
+    check(
+      "blocks_range_check",
+      sql`${t.startMinute} >= 0 and ${t.endMinute} <= 1440 and ${t.startMinute} < ${t.endMinute}`,
+    ),
+  ],
+).enableRLS();
+
+export const habits = pgTable(
+  "habits",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    minute: smallint("minute"),
+    durationMinutes: smallint("duration_minutes").notNull().default(0),
+    /** Weekdays this habit runs on, 0 = Monday. */
+    weekdays: smallint("weekdays").array().notNull(),
+    /** Set when the habit is part of a chain (e.g. sleep early -> wake early). */
+    chainKey: text("chain_key"),
+    position: integer("position").notNull(),
+    status: habitStatus("status").notNull().default("active"),
+    ...timestamps,
+    ...softDelete,
+  },
+  (t) => [index("habits_user_idx").on(t.userId)],
+).enableRLS();
+
+export const habitLogs = pgTable(
+  "habit_logs",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    habitId: uuid("habit_id")
+      .notNull()
+      .references(() => habits.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    status: habitLogStatus("status").notNull().default("unknown"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("habit_logs_habit_day_idx").on(t.habitId, t.day)],
+).enableRLS();
+
+export const dailyPlans = pgTable(
+  "daily_plans",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    status: dailyPlanStatus("status").notNull().default("sent"),
+    morningMessageId: text("morning_message_id"),
+    eveningMessageId: text("evening_message_id"),
+    morningSentAt: timestamp("morning_sent_at", { withTimezone: true }),
+    eveningSentAt: timestamp("evening_sent_at", { withTimezone: true }),
+    /** One-line scheduling reason shown in the morning message. */
+    scheduleNote: text("schedule_note"),
+    ...timestamps,
+  },
+  // Prevents double-sending the morning message for the same day.
+  (t) => [uniqueIndex("daily_plans_user_day_idx").on(t.userId, t.day)],
+).enableRLS();
+
+export const planItems = pgTable(
+  "plan_items",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dailyPlanId: uuid("daily_plan_id")
+      .notNull()
+      .references(() => dailyPlans.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    /** 1..3, the number shown in the message and in callback_data. */
+    slot: smallint("slot").notNull(),
+    startMinute: smallint("start_minute").notNull(),
+    minutes: smallint("minutes").notNull(),
+    status: planItemStatus("status").notNull().default("pending"),
+    /** Why the planner picked this task (shown to the user). */
+    reason: text("reason").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("plan_items_plan_slot_idx").on(t.dailyPlanId, t.slot),
+    check("plan_items_slot_check", sql`${t.slot} between 1 and 3`),
+  ],
+).enableRLS();
+
+export const roadmapGenerations = pgTable(
+  "roadmap_generations",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    promptVersion: text("prompt_version").notNull(),
+    provider: llmProvider("provider").notNull(),
+    model: text("model").notNull(),
+    rawOutput: jsonb("raw_output"),
+    validatedOutput: jsonb("validated_output"),
+    error: text("error"),
+    ...timestamps,
+  },
+  (t) => [index("roadmap_generations_goal_idx").on(t.goalId)],
+).enableRLS();

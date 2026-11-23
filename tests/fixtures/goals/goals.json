@@ -1,0 +1,86 @@
+{
+  "_note": "Bộ 10 mục tiêu mẫu cho kiểm chứng AI (docs/05 §3). Đây là dữ liệu MẪU do Claude soạn; hãy thay bằng mục tiêu thật của bạn bè hoặc của chính bạn trước khi chấm. weeklyMinutesForGoal là số phút rảnh mỗi tuần dành cho mục tiêu này.",
+  "today": "2026-11-23",
+  "goals": [
+    {
+      "id": "ielts-7",
+      "goalTitle": "Đạt IELTS 7.0",
+      "deadline": "2027-03-16",
+      "currentLevel": "Đang 5.5, chưa luyện Writing, Listening khá",
+      "weeklyMinutesForGoal": 420,
+      "constraints": "Chỉ học buổi tối các ngày trong tuần"
+    },
+    {
+      "id": "do-an",
+      "goalTitle": "Hoàn thành đồ án tốt nghiệp ngành CNTT",
+      "deadline": "2027-01-22",
+      "currentLevel": "Xong chương 1 và 2, đã có bản demo backend",
+      "weeklyMinutesForGoal": 600,
+      "constraints": null
+    },
+    {
+      "id": "chay-10km",
+      "goalTitle": "Chạy 10 km không nghỉ",
+      "deadline": "2027-02-28",
+      "currentLevel": "Chạy được 2 km thì phải đi bộ",
+      "weeklyMinutesForGoal": 180,
+      "constraints": "Đầu gối hơi yếu"
+    },
+    {
+      "id": "react",
+      "goalTitle": "Tự làm được một web app bằng React để xin thực tập",
+      "deadline": "2027-02-15",
+      "currentLevel": "Biết HTML, CSS, JavaScript cơ bản",
+      "weeklyMinutesForGoal": 480,
+      "constraints": null
+    },
+    {
+      "id": "thuyet-trinh",
+      "goalTitle": "Tự tin thuyết trình 10 phút trước 50 người",
+      "deadline": "2027-01-10",
+      "currentLevel": "Run khi nói trước đám đông, chưa từng thuyết trình quá 3 phút",
+      "weeklyMinutesForGoal": 150,
+      "constraints": null
+    },
+    {
+      "id": "jlpt-n4",
+      "goalTitle": "Đỗ JLPT N4 tiếng Nhật",
+      "deadline": "2027-07-04",
+      "currentLevel": "Thuộc bảng chữ Hiragana, Katakana, khoảng 100 từ vựng",
+      "weeklyMinutesForGoal": 300,
+      "constraints": null
+    },
+    {
+      "id": "giam-can",
+      "goalTitle": "Giảm 5 kg một cách lành mạnh",
+      "deadline": "2027-03-01",
+      "currentLevel": "72 kg, ít vận động, hay ăn đêm",
+      "weeklyMinutesForGoal": 210,
+      "constraints": "Làm văn phòng, ăn trưa ở công ty"
+    },
+    {
+      "id": "guitar",
+      "goalTitle": "Đệm hát trọn 5 bài bằng guitar",
+      "deadline": "2027-04-30",
+      "currentLevel": "Mới mua đàn, chưa biết hợp âm nào",
+      "weeklyMinutesForGoal": 140,
+      "constraints": null
+    },
+    {
+      "id": "aws",
+      "goalTitle": "Đạt chứng chỉ AWS Cloud Practitioner",
+      "deadline": "2027-01-31",
+      "currentLevel": "Đã dùng EC2 và S3 ở công ty, chưa học bài bản",
+      "weeklyMinutesForGoal": 300,
+      "constraints": null
+    },
+    {
+      "id": "doc-sach",
+      "goalTitle": "Đọc xong 6 cuốn sách kỹ năng và ghi chú lại",
+      "deadline": "2027-05-31",
+      "currentLevel": "Đọc khoảng 1 cuốn mỗi 3 tháng",
+      "weeklyMinutesForGoal": 140,
+      "constraints": "Đọc chủ yếu trên điện thoại khi đi xe buýt"
+    }
+  ]
+}

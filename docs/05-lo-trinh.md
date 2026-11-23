@@ -1,0 +1,161 @@
+# Lộ trình thực hiện dự án
+
+> Kế hoạch này là **ước lượng ban đầu**, giả định một người làm khoảng 10 đến 15 giờ mỗi tuần. Nếu thời gian khác, cứ giữ nguyên thứ tự các giai đoạn và nhân hoặc chia số tuần. "Tuần 1" là tuần bắt đầu dự án, chưa gán ngày cụ thể.
+
+## 1. Cách tiếp cận
+
+Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
+
+1. Rủi ro lớn nhất là **chất lượng lộ trình do AI tạo**. Kiểm chứng sớm, trước khi xây nhiều.
+2. Phần chắc chắn và có giá trị ngay là **bộ xếp việc bằng code** (`planner`). Làm sớm, không phụ thuộc AI.
+3. Giao diện web đã có bản mô phỏng, nên chủ yếu là chuyển sang bản thật.
+4. Cho người dùng thật thử càng sớm càng tốt, rồi mới mở rộng.
+
+## 2. Tổng quan các giai đoạn
+
+| Giai đoạn | Thời gian | Kết quả chính |
+|---|---|---|
+| 0. Nền móng và kiểm chứng AI | Tuần 1 | Repo, công cụ, bot Telegram thử, kết quả thử prompt tạo lộ trình trên 10 mục tiêu |
+| 1. Lõi xếp việc và bot gửi tin | Tuần 2 đến 3 | Bot nhắn tin sáng thật cho chính bạn, từ dữ liệu nhập tay |
+| 2. Web thiết lập | Tuần 4 đến 5 | Đăng nhập, hồ sơ, mục tiêu, lịch tuần kéo thả, thói quen, liên kết Telegram |
+| 3. Đưa lộ trình vào (AI hoặc dán) | Tuần 6 | Dán danh sách việc có sẵn, nút "Tạo bằng AI" (tùy chọn), kiểm tra khả thi |
+| 4. Tin tối và chốt ngày | Tuần 7 | Tick, hoãn, bỏ, khóa tin cũ, thói quen có tick |
+| 5. Thử với người dùng thật | Tuần 8 đến 9 | 5 đến 10 người dùng thử, thu số liệu, sửa lỗi |
+| 6. Sau MVP | Từ tuần 10 | Theo dữ liệu thử (xem mục 9) |
+
+## 3. Giai đoạn 0: Nền móng và kiểm chứng AI (Tuần 1)
+
+> **Trạng thái (2026-11-23): đã qua cổng quyết định.** Chủ dự án đọc 10 lộ trình và thấy đủ cho MVP. Lõi sản phẩm là chatbot nhắc việc, còn AI tạo lộ trình chỉ là tùy chọn (xem `decisions.md`). Còn lại: commit và đẩy lên GitHub để CI chạy. Chi tiết xem [giaidoan0.md](giaidoan0.md).
+
+**Việc cần làm**
+- [x] Tạo repo, cấu hình TypeScript strict, ESLint, Prettier, Vitest, GitHub Actions.
+- [x] Kết nối Drizzle, tạo schema ban đầu (11 bảng) và migration đầu tiên `drizzle/0000_init.sql`.
+- [x] 👤 Tạo dự án Supabase, điền `DATABASE_URL`, chạy `npm run db:migrate` (2026-11-23: đủ 11 bảng, kiểm tra bằng `npx tsx scripts/check-db.ts`).
+- [x] Code bot Telegram: webhook `/api/telegram/webhook` (kiểm tra `secret_token`) và script chạy thử ở máy `npm run bot:dev`.
+- [x] 👤 Đăng ký bot qua BotFather, điền `TELEGRAM_BOT_TOKEN`, chạy `npm run bot:dev` và nhắn `/start` để thử (2026-11-23: bot trả lời được; mạng trường chặn `api.telegram.org`, dùng mạng Viettel hoặc VPN thì được).
+- [x] Soạn prompt đầu tiên cho "tạo lộ trình" (`prompts/roadmap.v1.ts`) và schema đầu ra (`src/ai/roadmap-schema.ts`), kèm kiểm tra khả thi bằng code.
+- [x] Script đánh giá `npm run eval:roadmap` và bộ 10 mục tiêu mẫu `tests/fixtures/goals/goals.json`.
+- [x] 👤 Chạy eval (cổng `modelapi.vn`, model `gpt-6.2-sol`) và đọc 10 lộ trình: thấy khá ổn, đủ cho MVP. Chưa thay bằng mục tiêu thật và chưa chấm từng cột; chấp nhận vì AI chỉ còn là tùy chọn.
+- [ ] Commit đầu tiên và đẩy lên GitHub để CI chạy.
+- [x] Thêm provider OpenAI có địa chỉ riêng (cổng bên thứ ba) cho eval.
+- [x] Viết `docs/decisions.md` với các quyết định về tech stack đã chốt.
+- [x] Thêm (ngoài kế hoạch): module thời gian `src/lib/time.ts` có kiểm thử, làm nền cho giai đoạn 1.
+
+**Cổng quyết định (quan trọng)**
+Đánh giá 10 lộ trình AI tạo: việc có cụ thể làm được trong một buổi không, số phút có hợp lý không, thứ tự có đúng không. Nếu **dưới khoảng một nửa dùng được** sau vài lần chỉnh prompt, dừng lại và xem xét: hỏi người dùng thêm câu hỏi trước khi tạo, thu hẹp phạm vi (ví dụ chỉ 1 tuần), hoặc cho người dùng nhập tay là chính và AI chỉ gợi ý.
+
+**Hoàn thành khi:** có repo chạy được CI, bot trả lời được tin nhắn thử, có bảng đánh giá 10 lộ trình.
+
+## 4. Giai đoạn 1: Lõi xếp việc và bot gửi tin (Tuần 2 đến 3)
+
+**Việc cần làm**
+- [ ] Hàm `computeFreeSlots` và kiểm thử (lịch kín, nửa đêm, múi giờ).
+- [ ] Hàm `scoreCandidates`: 4 tiêu chí, quy tắc bảo vệ (không quá 2 việc một mục tiêu, không bỏ quên một mục tiêu quá 3 ngày).
+- [ ] Hàm `fitIntoSlots`: khung giờ tập trung, việc dài hơn khoảng trống, thiếu chỗ thì báo.
+- [ ] Hàm `validatePlan`.
+- [ ] Hàm soạn tin sáng (`copy/`), dùng chung với phần xem trước web sau này.
+- [ ] Endpoint `tick` chạy mỗi phút bằng `pg_cron`, gửi tin sáng đúng giờ theo múi giờ.
+- [ ] Gửi tin sáng thật tới Telegram của bạn từ dữ liệu nhập tay trong DB.
+- [ ] Xử lý callback nút "Xong việc n": bật tắt tick, sửa tin tại chỗ, `answerCallbackQuery`.
+
+**Hoàn thành khi:** bạn nhận được tin sáng đúng giờ, bấm tick được, giờ xếp việc không đè lên lịch bận. Kiểm thử của `planner` đạt.
+
+## 5. Giai đoạn 2: Web thiết lập (Tuần 4 đến 5)
+
+Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
+
+**Việc cần làm**
+- [ ] Đăng nhập (Supabase Auth) và bảo vệ trang.
+- [ ] Khung trang 2 cột, token màu sáng và tối, stepper 4 bước.
+- [ ] Bước 1 Hồ sơ, bước 2 Mục tiêu (3 thẻ, danh sách chờ), lưu vào DB.
+- [ ] Danh sách việc nhập tay cho mỗi mục tiêu: sửa, xóa, thêm, ⤒ đẩy lên đầu, ↑ ↓, tick (chuyển lên từ giai đoạn 3 để người dùng có việc ngay).
+- [ ] Bước 3 Lịch tuần: lưới kéo thả (tạo, dời, đổi giờ kết thúc, xóa), dòng chỉnh bên dưới.
+- [ ] Bước 4 Thói quen: giới hạn 3, gợi ý gộp, chuỗi ngủ dậy dùng chung giờ với hồ sơ, cảnh báo giờ sau tin tối.
+- [ ] Nhập API key: mã hóa, không trả về trình duyệt, kiểm tra key có dùng được (một lệnh gọi thử nhỏ).
+- [ ] Liên kết Telegram bằng mã.
+- [ ] Phần xem trước tin nhắn dùng cùng hàm soạn tin với bot.
+- [ ] Thanh độ đầy đủ dữ liệu.
+
+**Hoàn thành khi:** một người lạ vào web, thiết lập xong từ đầu đến cuối mà không cần bạn chỉ dẫn, và nhận được tin sáng đúng theo dữ liệu họ nhập.
+
+## 6. Giai đoạn 3: Đưa lộ trình vào: dán danh sách hoặc nhờ AI (Tuần 6)
+
+> Từ 2026-11-23: lộ trình là dữ liệu của người dùng, AI chỉ là một cách để tạo nhanh. Ưu tiên dán danh sách trước, AI sau.
+
+**Việc cần làm**
+- [ ] **Dán danh sách việc** (mỗi dòng một việc, có thể kèm số phút, ví dụ "Viết bài Task 2 - 60p"). Xem trước rồi chọn: Thêm vào cuối, Thay thế, Hủy (theo giao diện trong `02-style-ui-ux.md`).
+- [ ] Lớp `ai/providers`: đã có Claude và OpenAI-compatible từ giai đoạn 0. Cần chốt nhà cung cấp cho người dùng thật.
+- [ ] Hàm tạo lộ trình: đầu vào gồm mục tiêu, hạn chót, trình độ, giờ rảnh mỗi tuần (code tính từ lịch tuần). Đầu ra qua Zod, tạo 2 đến 3 tuần đầu.
+- [ ] Kiểm tra khả thi bằng code: tổng số phút so với giờ rảnh đến hạn chót, báo thẳng nếu thiếu.
+- [ ] Giao diện "Tạo lộ trình bằng AI" và bản xem trước trước khi chấp nhận.
+- [ ] Đưa việc AI tạo vào danh sách việc đã có ở giai đoạn 2 (nhãn "ước tính").
+- [ ] Lưu `roadmap_generations` (phiên bản prompt, kết quả thô, kết quả đã kiểm tra).
+- [ ] Xử lý lỗi nhà cung cấp bằng lời dễ hiểu (key sai, hết hạn mức, quá thời gian).
+- [ ] Chạy lại bộ 10 mục tiêu mẫu để kiểm tra chất lượng sau khi tích hợp.
+- [ ] (Không gấp) Prompt `roadmap.v2` và nới sai số kiểm tra khả thi, theo ghi chú ở `giaidoan0.md` mục 2b.
+
+**Hoàn thành khi:** người dùng đưa được lộ trình vào bằng cách dán hoặc bấm "Tạo bằng AI", sửa danh sách, và hôm sau tin sáng lấy việc đầu danh sách. Việc đẩy lên đầu làm tin sáng đổi theo.
+
+## 7. Giai đoạn 4: Tin tối và chốt ngày (Tuần 7)
+
+**Việc cần làm**
+- [ ] Tin tối: tổng kết, hàng nút Xong, Hoãn, Bỏ cho từng việc, hàng nút thói quen.
+- [ ] Thói quen: tick ở tin tối; thói quen có giờ sau giờ tin tối chuyển sang hỏi ở tin sáng hôm sau.
+- [ ] Khóa tin cũ: xóa bàn phím tin sáng khi gửi tin tối; từ chối callback của tin đã khóa với thông báo ngắn; khóa tin tối khi tin sáng hôm sau gửi đi.
+- [ ] Trạng thái: không phản hồi ghi `unknown` (không phải `dropped`).
+- [ ] Việc hoãn được xếp lại ưu tiên ngày hôm sau; việc xong được đánh dấu trong lộ trình.
+- [ ] Kiểm thử: bấm hai lần, bấm tin cũ, người lạ bấm vào tin.
+
+**Hoàn thành khi:** một ngày đủ vòng sáng, tối, sáng hôm sau chạy đúng, dữ liệu trạng thái trong DB sạch.
+
+## 8. Giai đoạn 5: Thử với người dùng thật (Tuần 8 đến 9)
+
+**Việc cần làm**
+- [ ] Mời 5 đến 10 người thử (bạn bè có mục tiêu thật, đã có API key hoặc được hướng dẫn tạo).
+- [ ] Có kênh phản hồi nhanh (nhóm chat riêng).
+- [ ] Theo dõi các số liệu: còn mở tin sáng sau 2 tuần không, tỷ lệ tick, tỷ lệ phản hồi tin tối, số lần sửa lộ trình AI tạo, các lỗi thường gặp.
+- [ ] Phỏng vấn ngắn mỗi người: chỗ nào khó hiểu, việc bot chọn có hợp lý không, giờ có hợp không, có thấy phiền không.
+- [ ] Sửa các lỗi và điểm vướng nhất.
+
+**Cổng quyết định**
+Nếu phần lớn người thử vẫn dùng sau 2 tuần, tiếp tục sang giai đoạn 6. Nếu họ bỏ giữa chừng, tìm hiểu lý do (nhắc quá nhiều, việc không hợp, bước báo cáo phiền, thiết lập quá mất công) và sửa trước khi mở rộng.
+
+## 9. Giai đoạn 6: Sau MVP (từ tuần 10), chọn theo dữ liệu
+
+Các hạng mục dưới đây đã được thiết kế nhưng **chưa làm trong MVP**. Chọn theo thứ tự người dùng thật cần nhất.
+
+| Hạng mục | Khi nào làm |
+|---|---|
+| Tự tạo tiếp lộ trình mỗi tuần dựa trên kết quả thực tế, người dùng duyệt thay đổi | Khi người dùng hết việc hoặc kế hoạch lệch rõ |
+| Mở khóa thói quen theo mức giữ vững (khoảng 80% trong 3 đến 4 tuần), thói quen "thành nếp" nhả chỗ, hỏi thói quen theo tuần | Khi người dùng muốn thêm thói quen |
+| Hệ số ước tính thời gian riêng cho từng người (ví dụ làm lâu hơn 1,4 lần) | Khi đã có đủ dữ liệu thực tế |
+| Nhập lộ trình từ Excel, Notion (AI đọc và chuyển cấu trúc, người dùng xem trước) | Khi nhiều người đã có kế hoạch sẵn |
+| Kênh Zalo | Khi chốt được mô hình OA và chấp nhận hạn chế gửi tin chủ động |
+| Kết nối ngoài (Google Calendar, Strava, GitHub) | Khi người dùng đòi tự xác nhận việc |
+| Hàng đợi và worker riêng | Khi số tin gửi mỗi phút lớn |
+| Hơn 3 mục tiêu đang chạy | Chỉ khi có dữ liệu cho thấy cần thiết |
+
+## 10. Rủi ro và cách xử lý
+
+| Rủi ro | Mức | Cách xử lý |
+|---|---|---|
+| Lộ trình AI tạo chung chung, sai số phút | Cao | Kiểm chứng ở giai đoạn 0. Chỉ tạo 2 đến 3 tuần. Người dùng luôn xem và sửa trước khi áp dụng. Kiểm tra khả thi bằng code |
+| Người dùng ngừng báo cáo | Cao | Một chạm, không nhắc quá nhiều, ghi `unknown` thay vì `dropped`, hỏi lại nhẹ nhàng |
+| Lộ key API của người dùng | Cao | Mã hóa, không log, không trả về trình duyệt, khóa chính tách khỏi DB |
+| Lỗi múi giờ, tin gửi sai giờ | Trung bình | Quy ước thời gian chặt, kiểm thử múi giờ và ranh giới nửa đêm |
+| Gọi AI chậm làm hết thời gian chờ serverless | Trung bình | Thời gian chờ hợp lý, trạng thái "đang tạo", chạy nền nếu cần |
+| Thiết lập quá nhiều bước khiến người dùng bỏ | Trung bình | Thanh độ đầy đủ dữ liệu không chặn, bắt đầu với mức tối thiểu, bổ sung dần |
+| Phụ thuộc nhà cung cấp (Supabase, Vercel, model) | Thấp đến trung bình | Giao diện chung cho model và kênh, ORM chuẩn, tránh tính năng khóa chặt |
+| Zalo hạn chế gửi tin chủ động | Chỉ khi làm Zalo | Làm Telegram trước, tách lớp kênh, đối chiếu tài liệu trước khi chuyển |
+
+## 11. Điều kiện hoàn thành MVP
+
+MVP xong khi tất cả các điều sau đúng:
+
+- [ ] Một người lạ thiết lập xong từ đầu đến cuối không cần hỗ trợ.
+- [ ] Tin sáng gửi đúng giờ, 3 việc hợp lý và không đè lịch bận.
+- [ ] Tick và chốt ngày chạy đúng, tin cũ bị khóa đúng quy tắc.
+- [ ] Lộ trình AI tạo, người dùng sửa được và việc đầu danh sách quyết định việc hôm nay.
+- [ ] API key được mã hóa và không xuất hiện trong log.
+- [ ] Ít nhất 5 người đã dùng liên tục 2 tuần, có số liệu và phản hồi.
+- [ ] Các quyết định quan trọng đã ghi trong `docs/decisions.md`.

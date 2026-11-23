@@ -1,0 +1,4 @@
+# Keep LF everywhere (matches Prettier and Linux CI), regardless of Windows autocrlf.
+* text=auto eol=lf
+*.ico binary
+*.png binary

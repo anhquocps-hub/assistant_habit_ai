@@ -1,22 +1,48 @@
 import { Bot } from "grammy";
 import { createTelegramChannel } from "@/channels/telegram";
 import { botCopy, taskCallbackCopy } from "@/copy/bot";
+import { normalizeLinkCode } from "@/lib/link-code";
 import type { PlanRepo } from "./plan-repo";
 import { handleTaskCallback } from "./task-callback";
 
-/**
- * Builds the Telegram bot with its handlers. `getRepo` is lazy so /start works without a DB.
- */
-export function createBot(token: string, getRepo?: () => PlanRepo): Bot {
+export type LinkByCode = (
+  code: string,
+  chatId: string,
+) => Promise<{ ok: true } | { ok: false; reason: string }>;
+
+export interface BotDeps {
+  /** Lazy so /start works without a DB. */
+  getRepo?: () => PlanRepo;
+  /** Links a chat to the account that generated the code (setup step 4). */
+  linkByCode?: LinkByCode;
+}
+
+/** Handles `/start` and `/start CODE` (deep link t.me/<bot>?start=CODE). Exported for tests. */
+export async function handleStart(
+  payload: string,
+  chatId: string,
+  linkByCode: LinkByCode | undefined,
+): Promise<string> {
+  const raw = payload.trim();
+  if (!raw) return botCopy.start;
+  const code = normalizeLinkCode(raw);
+  if (!code || !linkByCode) return botCopy.linkInvalid;
+  const result = await linkByCode(code, chatId);
+  return result.ok ? botCopy.linked : botCopy.linkInvalid;
+}
+
+export function createBot(token: string, deps: BotDeps = {}): Bot {
   const bot = new Bot(token);
 
-  bot.command("start", (ctx) => ctx.reply(botCopy.start));
-  // Dev helper for phase 1 seeding: tells you your chat id.
+  bot.command("start", async (ctx) => {
+    await ctx.reply(await handleStart(ctx.match, String(ctx.chat.id), deps.linkByCode));
+  });
+  // Dev helper: tells you your chat id.
   bot.command("id", (ctx) => ctx.reply(botCopy.chatId(String(ctx.chat.id))));
 
   bot.on("callback_query:data", async (ctx) => {
     const message = ctx.callbackQuery.message;
-    if (!getRepo || !message) {
+    if (!deps.getRepo || !message) {
       await ctx.answerCallbackQuery({ text: taskCallbackCopy.invalid });
       return;
     }
@@ -29,7 +55,7 @@ export function createBot(token: string, getRepo?: () => PlanRepo): Bot {
     };
     try {
       const text = await handleTaskCallback(
-        getRepo(),
+        deps.getRepo(),
         createTelegramChannel(ctx.api),
         {
           chatId: String(message.chat.id),

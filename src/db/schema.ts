@@ -52,6 +52,8 @@ export const planItemStatus = pgEnum("plan_item_status", [
 /** `id` matches the Supabase Auth user id (auth.users.id). */
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
+  /** Supabase Auth user (auth.users.id). Null for users created by scripts until they first log in. */
+  authUserId: uuid("auth_user_id").unique(),
   email: text("email").notNull().unique(),
   timeZone: text("time_zone").notNull().default("Asia/Ho_Chi_Minh"),
   locale: text("locale").notNull().default("vi"),
@@ -101,6 +103,10 @@ export const llmKeys = pgTable(
     authTag: text("auth_tag").notNull(),
     keyVersion: smallint("key_version").notNull().default(1),
     last4: text("last4").notNull(),
+    /** Custom OpenAI-compatible endpoint (https only, public hosts only). Null = official API. */
+    baseUrl: text("base_url"),
+    /** Model name to use, e.g. for a gateway that names models differently. Null = default. */
+    model: text("model"),
     ...timestamps,
   },
   (t) => [uniqueIndex("llm_keys_user_provider_idx").on(t.userId, t.provider)],

@@ -7,6 +7,10 @@ export const botCopy = {
     "Để bắt đầu, hãy thiết lập trên web rồi gửi mã liên kết cho mình.",
   ping: "Mình vẫn đang chạy. Hiện mình chưa hiểu tin nhắn tự do, bạn dùng các nút trong tin sáng và tin tối nhé.",
   chatId: (id: string) => `Mã chat của bạn: ${id}`,
+  linked:
+    "Đã kết nối Telegram với tài khoản của bạn. Mỗi sáng mình sẽ nhắn 3 việc theo giờ bạn đặt trên web.",
+  linkInvalid:
+    "Mã liên kết không đúng hoặc đã hết hạn. Hãy tạo mã mới ở bước 4 trên web rồi bấm lại nút mở bot.",
 } as const;
 
 /** Short answers shown when a task button is pressed (Telegram shows them as a toast). */

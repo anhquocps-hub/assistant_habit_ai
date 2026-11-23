@@ -1,0 +1,205 @@
+"use server";
+/**
+ * Server Actions for the setup page. Each one verifies the session (requireUser), validates
+ * its input with Zod (docs/03 §5), and touches only that user's rows.
+ * Errors are returned as codes; src/copy/web.ts turns them into Vietnamese.
+ */
+import { redirect } from "next/navigation";
+import { checkApiKey } from "@/ai/key-check";
+import { getDb } from "@/db/client";
+import {
+  deleteAllUserData,
+  deleteLlmKey,
+  saveLlmKey,
+  setLinkCode,
+  unlinkTelegram,
+} from "@/db/accounts";
+import { saveBlocks, saveGoals, saveHabits, saveProfile, saveTasks } from "@/db/setup-repo";
+import { encryptSecret, lastFour } from "@/lib/crypto";
+import { validateGatewayUrl } from "@/lib/gateway-url";
+import { generateLinkCode, linkCodeExpiry } from "@/lib/link-code";
+import {
+  ApiKeySchema,
+  BlocksSchema,
+  GoalsSchema,
+  HabitsSchema,
+  ProfileSchema,
+  TasksSchema,
+} from "@/lib/setup-schemas";
+import { requireUser } from "@/server/session";
+import { createSupabaseServer } from "@/server/supabase";
+import { eq } from "drizzle-orm";
+import { users } from "@/db/schema";
+
+export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+function invalid(issues: { message: string }[]): { ok: false; error: string } {
+  return { ok: false, error: issues[0]?.message ?? "invalid" };
+}
+
+function logFailure(action: string, error: unknown) {
+  // Ids and error names only, never user content (docs/03 §9).
+  console.error(
+    JSON.stringify({
+      event: "action_failed",
+      action,
+      error: error instanceof Error ? error.name : "unknown",
+    }),
+  );
+}
+
+export async function saveProfileAction(input: unknown): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = ProfileSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  try {
+    await saveProfile(getDb(), user.id, parsed.data);
+    return { ok: true, data: null };
+  } catch (error) {
+    logFailure("saveProfile", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function saveGoalsAction(
+  input: unknown,
+): Promise<ActionResult<Record<string, string>>> {
+  const user = await requireUser();
+  const parsed = GoalsSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  try {
+    return { ok: true, data: await saveGoals(getDb(), user.id, parsed.data) };
+  } catch (error) {
+    logFailure("saveGoals", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function saveTasksAction(
+  input: unknown,
+): Promise<ActionResult<Record<string, string>>> {
+  const user = await requireUser();
+  const parsed = TasksSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  try {
+    return {
+      ok: true,
+      data: await saveTasks(getDb(), user.id, parsed.data.goalId, parsed.data.tasks),
+    };
+  } catch (error) {
+    logFailure("saveTasks", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function saveBlocksAction(input: unknown): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = BlocksSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  try {
+    await saveBlocks(getDb(), user.id, parsed.data);
+    return { ok: true, data: null };
+  } catch (error) {
+    logFailure("saveBlocks", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function saveHabitsAction(
+  input: unknown,
+): Promise<ActionResult<Record<string, string>>> {
+  const user = await requireUser();
+  const parsed = HabitsSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  try {
+    return { ok: true, data: await saveHabits(getDb(), user.id, parsed.data) };
+  } catch (error) {
+    logFailure("saveHabits", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function createLinkCodeAction(): Promise<
+  ActionResult<{ code: string; expiresAt: string }>
+> {
+  const user = await requireUser();
+  const code = generateLinkCode();
+  const expiresAt = linkCodeExpiry(new Date());
+  await setLinkCode(getDb(), user.id, code, expiresAt);
+  return { ok: true, data: { code, expiresAt: expiresAt.toISOString() } };
+}
+
+export async function telegramStatusAction(): Promise<ActionResult<{ linked: boolean }>> {
+  const user = await requireUser();
+  const [row] = await getDb()
+    .select({ chatId: users.telegramChatId })
+    .from(users)
+    .where(eq(users.id, user.id));
+  return { ok: true, data: { linked: row?.chatId != null } };
+}
+
+export async function unlinkTelegramAction(): Promise<ActionResult> {
+  const user = await requireUser();
+  await unlinkTelegram(getDb(), user.id);
+  return { ok: true, data: null };
+}
+
+export async function saveApiKeyAction(input: unknown): Promise<
+  ActionResult<{
+    provider: "anthropic" | "openai";
+    last4: string;
+    baseUrl: string | null;
+    model: string | null;
+  }>
+> {
+  const user = await requireUser();
+  const parsed = ApiKeySchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { provider, apiKey, model } = parsed.data;
+
+  let baseUrl: string | null = null;
+  if (provider === "openai_compatible") {
+    const check = await validateGatewayUrl(parsed.data.baseUrl ?? "");
+    if (!check.ok) return { ok: false, error: `gateway_${check.error}` };
+    baseUrl = check.url;
+  }
+  const dbProvider = provider === "anthropic" ? "anthropic" : "openai";
+
+  const test = await checkApiKey(dbProvider, apiKey, baseUrl);
+  if (!test.ok) return { ok: false, error: `key_${test.error}` };
+
+  try {
+    const saved = {
+      provider: dbProvider,
+      last4: lastFour(apiKey),
+      baseUrl,
+      model: model || null,
+    } as const;
+    await saveLlmKey(getDb(), user.id, { ...saved, encrypted: encryptSecret(apiKey) });
+    return { ok: true, data: saved };
+  } catch (error) {
+    logFailure("saveApiKey", error);
+    return { ok: false, error: "server" };
+  }
+}
+
+export async function deleteApiKeyAction(): Promise<ActionResult> {
+  const user = await requireUser();
+  await deleteLlmKey(getDb(), user.id);
+  return { ok: true, data: null };
+}
+
+export async function signOutAction() {
+  const supabase = await createSupabaseServer();
+  await supabase.auth.signOut();
+  redirect("/");
+}
+
+export async function deleteAllDataAction(confirmation: string): Promise<ActionResult> {
+  const user = await requireUser();
+  if (confirmation.trim().toUpperCase() !== "XÓA") return { ok: false, error: "confirm" };
+  await deleteAllUserData(getDb(), user.id);
+  const supabase = await createSupabaseServer();
+  await supabase.auth.signOut();
+  redirect("/?deleted=1");
+}

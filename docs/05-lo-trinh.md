@@ -70,6 +70,8 @@ Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
 
 Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
+> Kế hoạch thực thi chi tiết: [giaidoan2.md](giaidoan2.md) (chờ duyệt, 2026-11-23).
+
 **Việc cần làm**
 - [ ] Đăng nhập (Supabase Auth) và bảo vệ trang.
 - [ ] Khung trang 2 cột, token màu sáng và tối, stepper 4 bước.

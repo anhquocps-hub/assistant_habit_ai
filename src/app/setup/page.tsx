@@ -1,0 +1,27 @@
+import { Suspense } from "react";
+import { getDb } from "@/db/client";
+import { loadSetup } from "@/db/setup-repo";
+import { toDateKey } from "@/lib/time";
+import { requireUser } from "@/server/session";
+import { SetupApp } from "./setup-app";
+
+export default function SetupPage() {
+  // Reading the session is request-time data: with Cache Components it must sit in Suspense.
+  return (
+    <Suspense fallback={<p className="hint page">Đang tải…</p>}>
+      <SetupLoader />
+    </Suspense>
+  );
+}
+
+async function SetupLoader() {
+  const user = await requireUser();
+  const data = await loadSetup(getDb(), user.id);
+  return (
+    <SetupApp
+      initial={data}
+      today={toDateKey(new Date(), data.timeZone)}
+      botUsername={process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? ""}
+    />
+  );
+}

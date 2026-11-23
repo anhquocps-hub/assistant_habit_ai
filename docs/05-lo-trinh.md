@@ -25,7 +25,7 @@ Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
 
 ## 3. Giai đoạn 0: Nền móng và kiểm chứng AI (Tuần 1)
 
-> **Trạng thái (2026-11-23): đã qua cổng quyết định.** Chủ dự án đọc 10 lộ trình và thấy đủ cho MVP. Lõi sản phẩm là chatbot nhắc việc, còn AI tạo lộ trình chỉ là tùy chọn (xem `decisions.md`). Còn lại: commit và đẩy lên GitHub để CI chạy. Chi tiết xem [giaidoan0.md](giaidoan0.md).
+> **Trạng thái (2026-11-23): HOÀN THÀNH.** Đã qua cổng quyết định: chủ dự án đọc 10 lộ trình và thấy đủ cho MVP. Lõi sản phẩm là chatbot nhắc việc, còn AI tạo lộ trình chỉ là tùy chọn (xem `decisions.md`). Code đã lên GitHub và CI chạy qua. Chi tiết xem [giaidoan0.md](giaidoan0.md).
 
 **Việc cần làm**
 - [x] Tạo repo, cấu hình TypeScript strict, ESLint, Prettier, Vitest, GitHub Actions.
@@ -36,7 +36,7 @@ Thứ tự làm được chọn để **giảm rủi ro lớn nhất trước**:
 - [x] Soạn prompt đầu tiên cho "tạo lộ trình" (`prompts/roadmap.v1.ts`) và schema đầu ra (`src/ai/roadmap-schema.ts`), kèm kiểm tra khả thi bằng code.
 - [x] Script đánh giá `npm run eval:roadmap` và bộ 10 mục tiêu mẫu `tests/fixtures/goals/goals.json`.
 - [x] 👤 Chạy eval (cổng `modelapi.vn`, model `gpt-6.2-sol`) và đọc 10 lộ trình: thấy khá ổn, đủ cho MVP. Chưa thay bằng mục tiêu thật và chưa chấm từng cột; chấp nhận vì AI chỉ còn là tùy chọn.
-- [ ] Commit đầu tiên và đẩy lên GitHub để CI chạy.
+- [x] Commit đầu tiên và đẩy lên GitHub (`06ab0cf`, https://github.com/anhquocps-hub/assistant_habit_ai). CI trên GitHub chạy qua: lint, typecheck, format, test.
 - [x] Thêm provider OpenAI có địa chỉ riêng (cổng bên thứ ba) cho eval.
 - [x] Viết `docs/decisions.md` với các quyết định về tech stack đã chốt.
 - [x] Thêm (ngoài kế hoạch): module thời gian `src/lib/time.ts` có kiểm thử, làm nền cho giai đoạn 1.

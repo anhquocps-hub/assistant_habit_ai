@@ -15,7 +15,11 @@ Toàn bộ phần code của giai đoạn 0 đã xong và đã kiểm tra ở m�
 | `npm run build` | Qua |
 | `npm run eval:roadmap -- --dry-run` | In đúng prompt, không gọi API |
 
-**Cập nhật 2026-11-23:** Supabase, bot Telegram và eval đều đã làm xong. Đã qua cổng quyết định (mục 2b). Còn lại một việc: commit và đẩy lên GitHub để CI chạy.
+**Cập nhật 2026-11-23: giai đoạn 0 HOÀN THÀNH.**
+- Supabase, bot Telegram và eval đều đã làm xong, đã qua cổng quyết định (mục 2b).
+- Code nằm ở https://github.com/anhquocps-hub/assistant_habit_ai, commit đầu `06ab0cf`, đẩy thẳng lên `main`.
+- CI trên GitHub chạy qua cả 4 bước: lint, typecheck, format, test.
+- Thêm `.gitattributes` để giữ kiểu xuống dòng LF. CI nâng lên `actions/checkout@v5` và `setup-node@v5`, vì bản v4 dùng Node 20 đã cũ.
 
 ## 2. Đã làm
 

@@ -92,7 +92,7 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
 > Từ 2026-11-23: lộ trình là dữ liệu của người dùng, AI chỉ là một cách để tạo nhanh. Ưu tiên dán danh sách trước, AI sau.
 > Kế hoạch thực thi chi tiết và nhật ký: [giaidoan3.md](giaidoan3.md).
-> **Trạng thái (2026-11-23): phần code đã xong và đã deploy.** 162 test qua. Đánh giá lại bằng prompt v2: báo "không đủ thời gian" từ 7/10 (đa số nhầm) xuống 2/10 (đều thật). Còn: 👤 thử trên web bằng key của bạn.
+> **Trạng thái (2026-11-23): HOÀN THÀNH.** 162 test qua. Đánh giá lại bằng prompt v2: báo "không đủ thời gian" từ 7/10 (đa số nhầm) xuống 2/10 (đều thật). Chủ dự án đã thử trên web: chạy được, kết quả rất tốt, chỉ chờ hơi lâu.
 
 **Việc cần làm**
 - [x] **Dán danh sách việc** (mỗi dòng một việc, có thể kèm số phút, ví dụ "Viết bài Task 2 - 60p"). Xem trước rồi chọn: Thêm vào cuối, Thay thế, Hủy.
@@ -105,7 +105,7 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 - [x] Xử lý lỗi nhà cung cấp bằng lời dễ hiểu (thêm `no_key`, `no_profile`).
 - [x] Chạy lại bộ 10 mục tiêu mẫu (nhật ký giaidoan3.md mục 9).
 - [x] Prompt `roadmap.v2` và nới sai số kiểm tra khả thi.
-- [ ] 👤 Chủ dự án thử trên web: dán một danh sách thật, tạo lộ trình AI cho 1 đến 2 mục tiêu.
+- [x] 👤 Chủ dự án thử trên web: dán danh sách và tạo lộ trình AI chạy được, kết quả rất tốt (chờ hơi lâu).
 
 **Hoàn thành khi:** người dùng đưa được lộ trình vào bằng cách dán hoặc bấm "Tạo bằng AI", sửa danh sách, và hôm sau tin sáng lấy việc đầu danh sách. Việc đẩy lên đầu làm tin sáng đổi theo.
 

@@ -41,6 +41,11 @@
 - `/setup` cho phép tối đa **300 giây** mỗi request, vì có lần cổng mất khoảng 230 giây.
 - Tên việc từ AI được dài tới **300** ký tự.
 
+**Để sau (chủ dự án thấy AI chờ hơi lâu, 23/11):** chấp nhận thời gian chờ hiện tại vì kết quả tốt. Khi cần cải thiện, theo thứ tự đề xuất:
+1. Hiện việc dần dần trong lúc model trả về (streaming).
+2. Cho chọn model nhanh hơn ngay trong khung AI.
+3. Chạy nền và báo qua Telegram khi xong.
+
 ## 2026-11-23 · Đợt sửa UI 1
 
 **Bối cảnh:** chủ dự án thử trang thiết lập và ghi 16 góp ý trong `fix_ui.md`. Kế hoạch và nhật ký ở `fix-ui-plan.md`.

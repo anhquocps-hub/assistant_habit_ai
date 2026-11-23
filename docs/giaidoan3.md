@@ -1,6 +1,6 @@
 # Giai đoạn 3: Đưa lộ trình vào: dán danh sách hoặc nhờ AI
 
-> Trạng thái: **PHẦN CODE ĐÃ XONG (2026-11-23)**, chờ chủ dự án thử trên web (mục 5). Câu trả lời ở cuối mục 8, nhật ký ở mục 9. Kế hoạch gốc: mục 6 của [05-lo-trinh.md](05-lo-trinh.md).
+> Trạng thái: **HOÀN THÀNH (2026-11-23).** Chủ dự án đã thử trên web và xác nhận. Câu trả lời ở cuối mục 8, nhật ký ở mục 9. Kế hoạch gốc: mục 6 của [05-lo-trinh.md](05-lo-trinh.md).
 > Thời gian dự kiến: khoảng 1,5 tuần, 18 giờ làm. Khi bắt đầu, nhật ký ghi ở **mục 9** cuối file.
 
 ## 1. Mục tiêu
@@ -224,4 +224,11 @@ Chạy `npm run eval:roadmap` trên 10 mục tiêu mẫu, cổng modelapi.vn, mo
 **C2 (prompt v2):** đã làm theo quyết định 5; đánh giá cho thấy v2 tốt hơn v1 nên không cần v3.
 
 **Kiểm tra cuối:** 162/162 test, lint, typecheck, build qua.
-**Chưa kiểm tra được:** gọi AI thật qua web với key của chủ dự án (cần đăng nhập). Xem mục 5.
+
+### 2026-11-23: chủ dự án thử trên web
+- Lưu key cổng modelapi.vn ở bước 4, dán danh sách và tạo lộ trình bằng AI trên web thật: **chạy được, kết quả rất tốt**.
+- Nhận xét: **phần AI chờ hơi lâu**. Đây là thời gian của cổng và model (eval đo 19 đến 62 giây, có lần lâu hơn), không phải do web.
+- Cách cải thiện để sau, chưa làm (ghi ở `decisions.md`):
+  - Hiện từng việc ngay khi model trả về (streaming), để người dùng thấy tiến triển.
+  - Cho chọn model nhanh hơn ngay trong khung AI.
+  - Chạy nền rồi báo qua Telegram khi xong.

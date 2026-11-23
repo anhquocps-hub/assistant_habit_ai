@@ -267,4 +267,13 @@ Trong `src/bot/`:
 - **Bước 10 xong.** Đã bật `pg_cron` và `pg_net`, tạo lịch `tick-every-minute` (job #1), bí mật lưu trong Supabase Vault. Supabase gọi Vercel mỗi phút, nhận `HTTP 200`. Kiểm tra bằng `npx tsx scripts/check-cron.ts`.
   - Sự cố: chủ dự án điền bí mật thật vào `scripts/sql/schedule-tick.sql` trong repo. Đã trả file về bản mẫu trước khi commit; kiểm tra lịch sử git thấy bí mật chưa từng được đẩy lên.
 - **Gửi thử tin sáng thật thành công.** Tạm đặt giờ tin sáng thành 09:41 (`scripts/set-morning-time.ts`); đúng 09:41 pg_cron gọi tick và nhận `{"due":1,"sent":1}`. Sau đó đặt lại 06:30.
+- **Phản hồi đầu tiên: bấm nút chờ lâu.**
+  - Đã kiểm tra DB: tick và bỏ tick đều được ghi đúng, nên vấn đề chỉ là chậm.
+  - Nguyên nhân: Vercel chạy ở `iad1` (Mỹ) trong khi Supabase ở `ap-northeast-1` (Tokyo). Mỗi truy vấn mất khoảng 170 ms, và một lần bấm cần khoảng 10 truy vấn nối tiếp, cộng thêm thời gian mở kết nối lúc mới khởi động.
+  - Cách sửa (commit `8e29cec`):
+    - Thêm `vercel.json` với `regions: ["hnd1"]`, để hàm chạy ở Tokyo.
+    - Trả lời Telegram ngay sau khi cập nhật DB, rồi mới vẽ lại tin.
+    - Đọc việc và thói quen song song.
+  - Sau khi sửa: gọi `/api/cron/tick` (có đọc DB) mất khoảng 0,3 đến 0,5 giây tính cả mạng từ Việt Nam.
+  - Thêm `scripts/inspect-today.ts` (xem trạng thái hôm nay) và `scripts/debug-callback.ts` (thử bấm nút trên DB thật, không gửi Telegram).
 - **Ghi chú cần chỉnh:** việc 60 phút với phiên 50 phút bị cắt thành 50 + 10. Đề xuất: nếu phần còn lại dưới 15 phút thì làm luôn trong buổi đó. Chờ chủ dự án đồng ý.

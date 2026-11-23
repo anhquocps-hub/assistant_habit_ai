@@ -33,6 +33,7 @@ export const webCopy = {
     errors: {
       email: "Email chưa đúng. Kiểm tra lại giúp mình nhé.",
       rate: "Bạn vừa yêu cầu nhiều lần. Đợi vài phút rồi thử lại.",
+      config: "Máy chủ chưa cấu hình xong phần đăng nhập. Báo người quản lý giúp mình nhé.",
       server: "Chưa gửi được email. Thử lại sau ít phút nhé.",
       link: "Link đăng nhập đã hết hạn hoặc đã dùng rồi. Hãy gửi link mới.",
     },

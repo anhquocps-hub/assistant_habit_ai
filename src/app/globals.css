@@ -1739,6 +1739,24 @@ details.blocklist summary svg {
   color: var(--good);
 }
 
+/* Habit row sits on the white card: give the minutes pill and the delete button the field colour,
+   and more room between "phút" and the button. */
+.hab {
+  column-gap: 12px;
+}
+.hab .mm {
+  background: var(--field);
+  min-height: 44px;
+  padding-right: 16px;
+}
+.hab .icon-btn {
+  background: var(--field);
+  box-shadow: none;
+}
+.hab .icon-btn:hover {
+  background: var(--peach);
+}
+
 /* Habit row with 24h time input */
 .hab {
   grid-template-columns: minmax(0, 1fr) 96px 100px 36px;

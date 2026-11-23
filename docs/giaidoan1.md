@@ -264,4 +264,7 @@ Trong `src/bot/`:
 - Kiểm tra từ bên ngoài:
   - `/api/cron/tick` không có secret hoặc sai secret trả 401; đúng secret trả 200 `{"due":0,...}`, tức Vercel đọc được DB.
   - Webhook không có secret trả 401.
+- **Bước 10 xong.** Đã bật `pg_cron` và `pg_net`, tạo lịch `tick-every-minute` (job #1), bí mật lưu trong Supabase Vault. Supabase gọi Vercel mỗi phút, nhận `HTTP 200`. Kiểm tra bằng `npx tsx scripts/check-cron.ts`.
+  - Sự cố: chủ dự án điền bí mật thật vào `scripts/sql/schedule-tick.sql` trong repo. Đã trả file về bản mẫu trước khi commit; kiểm tra lịch sử git thấy bí mật chưa từng được đẩy lên.
+- **Gửi thử tin sáng thật thành công.** Tạm đặt giờ tin sáng thành 09:41 (`scripts/set-morning-time.ts`); đúng 09:41 pg_cron gọi tick và nhận `{"due":1,"sent":1}`. Sau đó đặt lại 06:30.
 - **Ghi chú cần chỉnh:** việc 60 phút với phiên 50 phút bị cắt thành 50 + 10. Đề xuất: nếu phần còn lại dưới 15 phút thì làm luôn trong buổi đó. Chờ chủ dự án đồng ý.

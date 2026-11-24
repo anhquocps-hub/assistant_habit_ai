@@ -29,7 +29,9 @@ export const webCopy = {
     sent: (email: string) =>
       `Đã gửi link tới ${email}. Mở email và bấm link để vào. Link có hạn 1 giờ.`,
     spam: "Không thấy email? Xem thư mục Spam hoặc Quảng cáo.",
-    again: "Gửi lại bằng email khác",
+    resend: "Gửi lại link",
+    sendIn: (seconds: number) => `Gửi lại sau ${seconds} giây`,
+    again: "Dùng email khác",
     errors: {
       email: "Email chưa đúng. Kiểm tra lại giúp mình nhé.",
       rate: "Bạn vừa yêu cầu nhiều lần. Đợi vài phút rồi thử lại.",

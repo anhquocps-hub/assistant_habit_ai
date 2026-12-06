@@ -214,10 +214,22 @@ async function main() {
       history.some((h) => h.role === "bot"),
       "lịch sử chat có tin của bot",
     );
-    await deleteOldChatMessages(db, new Date(Date.now() + 1000));
+    // Same cutoff as the cron (7 days). created_at is set explicitly so a local clock that differs
+    // from the DB clock does not matter, and other users' messages are never touched.
+    const day = 24 * 60 * 60 * 1000;
+    await db.insert(chatMessages).values({
+      userId,
+      role: "user",
+      text: "tin cũ",
+      createdAt: new Date(Date.now() - 8 * day),
+    });
+    const before = (await db.select().from(chatMessages).where(eq(chatMessages.userId, userId)))
+      .length;
+    await deleteOldChatMessages(db, new Date(Date.now() - 7 * day));
+    const left = await db.select().from(chatMessages).where(eq(chatMessages.userId, userId));
     check(
-      (await db.select().from(chatMessages).where(eq(chatMessages.userId, userId))).length === 0,
-      "xóa tin cũ hơn 7 ngày",
+      left.length === before - 1 && !left.some((m) => m.text === "tin cũ"),
+      "xóa tin cũ hơn 7 ngày, giữ tin mới",
     );
   } finally {
     await deleteAllUserData(db, userId);

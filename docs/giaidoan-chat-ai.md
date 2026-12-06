@@ -259,7 +259,9 @@ Mỗi nhóm bước xong là dùng được ngay, có thể dừng giữa chừn
 - Kiểm tra "dữ liệu đổi giữa chừng": mỗi mã (G1, B1, H1...) được ghi lại nó trỏ vào thứ gì lúc xem trước. Khi bấm Áp dụng, nếu mã nào trỏ sang thứ khác thì không lưu. Thay đổi không liên quan (ví dụ tick việc buổi sáng) không làm hỏng đề xuất.
 - Không có thao tác "đánh dấu việc xong" qua chat: bot hướng dẫn bấm nút trong tin sáng hoặc tin tối, để số liệu tick không bị lệch.
 
+**DB thật (2026-12-06):** chủ dự án đã chạy migration. `smoke-chat.ts` đạt tất cả các bước: chống trùng, khóa, áp dụng đủ loại thay đổi, bấm lặp, dữ liệu đổi giữa chừng, xóa tin cũ. Lần chạy đầu hỏng ở bước xóa tin cũ: đồng hồ máy chủ dự án chậm hơn Supabase khoảng 41 giây, còn script lại xóa theo giờ máy. Đã sửa script để dùng tin cũ 8 ngày với mốc 7 ngày như cron.
+
 **Còn lại (👤):**
-1. Chạy migration: `npm run db:migrate`, rồi `npx tsx scripts/smoke-chat.ts` để kiểm tra trên DB thật.
+1. ~~Chạy migration và `smoke-chat.ts`~~ (xong).
 2. Push để Vercel deploy. **Phải chạy migration trước**, vì code mới đọc cột `users.chat_busy_until`.
 3. Thử thật trên Telegram ít nhất 20 câu, kiểm tra web hiện đúng thay đổi.

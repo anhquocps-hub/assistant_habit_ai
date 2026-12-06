@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "bot:dev": "tsx scripts/bot-dev.ts",
-    "eval:roadmap": "tsx scripts/eval-roadmap.ts"
+    "eval:roadmap": "tsx scripts/eval-roadmap.ts",
+    "eval:chat": "tsx scripts/eval-chat.ts"
   },
   "engines": {
     "node": ">=22"

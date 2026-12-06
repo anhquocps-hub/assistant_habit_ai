@@ -5,6 +5,7 @@
  *   t:20261124:2:done|undo      task on the morning message
  *   e:20261124:2:d|p|x|c        task on the evening message (done, postpone, drop, clear)
  *   h:20261124:<log uuid>:d|c   habit (evening message, or "Hôm qua" row of the next morning)
+ *   a:<proposal uuid>:y|n       apply / cancel a chat AI proposal
  */
 import { fromCompactDateKey, toCompactDateKey } from "./time";
 
@@ -35,9 +36,17 @@ export interface HabitCallback {
   target: HabitTarget;
 }
 
-export type Callback = TaskCallback | EveningCallback | HabitCallback;
+/** "Áp dụng" / "Hủy" under a chat AI proposal (giaidoan-chat-ai §3.5). */
+export interface ProposalCallback {
+  kind: "proposal";
+  proposalId: string;
+  apply: boolean;
+}
+
+export type Callback = TaskCallback | EveningCallback | HabitCallback | ProposalCallback;
 
 const TASK = /^t:(\d{8}):([123]):(done|undo)$/;
+const PROPOSAL = /^a:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([yn])$/;
 const EVENING = /^e:(\d{8}):([123]):([dpxc])$/;
 const HABIT = /^h:(\d{8}):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([dc])$/;
 
@@ -66,9 +75,15 @@ export function encodeHabitCallback(dateKey: string, logId: string, target: Habi
   return `h:${toCompactDateKey(dateKey)}:${logId.toLowerCase()}:${target === "done" ? "d" : "c"}`;
 }
 
+export function encodeProposalCallback(proposalId: string, apply: boolean): string {
+  return `a:${proposalId.toLowerCase()}:${apply ? "y" : "n"}`;
+}
+
 /** Returns null for anything malformed or unknown. */
 export function parseCallback(data: string): Callback | null {
   try {
+    const p = PROPOSAL.exec(data);
+    if (p) return { kind: "proposal", proposalId: p[1]!, apply: p[2] === "y" };
     let m = TASK.exec(data);
     if (m) {
       return {

@@ -125,6 +125,11 @@ Chuyển từ bản mô phỏng sang bản thật (xem `02-style-ui-ux.md`).
 
 **Hoàn thành khi:** một ngày đủ vòng sáng, tối, sáng hôm sau chạy đúng, dữ liệu trạng thái trong DB sạch.
 
+## 7b. Chat AI trên Telegram (thêm ngày 2026-12-06)
+
+> Người dùng nhắn tin tự nhiên để hỏi và sửa mục tiêu, danh sách việc, lịch tuần, thói quen, giờ nhận tin. Mọi thay đổi đều có bản xem trước và nút Áp dụng. Làm song song với giai đoạn 5.
+> Kế hoạch và nhật ký: [giaidoan-chat-ai.md](giaidoan-chat-ai.md). **Trạng thái: code xong, chờ migration và deploy.**
+
 ## 8. Giai đoạn 5: Thử với người dùng thật (Tuần 8 đến 9)
 
 **Việc cần làm**

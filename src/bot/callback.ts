@@ -48,6 +48,9 @@ export async function handleCallback(
       return onEvening(repo, channel, input, cb, answerEarly);
     case "habit":
       return onHabit(repo, channel, input, cb, answerEarly);
+    case "proposal":
+      // Handled by src/bot/chat.ts (needs the chat repo); bot.ts routes it there first.
+      return copy.invalid;
   }
 }
 

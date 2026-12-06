@@ -1,0 +1,113 @@
+[
+  { "id": "today", "message": "hôm nay tôi phải làm gì?", "expect": "reply" },
+  { "id": "goal-left", "message": "mục tiêu IELTS còn mấy việc chưa làm?", "expect": "reply" },
+  { "id": "free-thu", "message": "thứ 5 tôi bận lúc nào?", "expect": "reply" },
+  {
+    "id": "move-block",
+    "message": "dời giờ học tiếng Anh tối thứ 3 sang 21h nhé",
+    "expect": [{ "op": "block.update", "ref": "B1" }]
+  },
+  {
+    "id": "move-block-and-drop-habit",
+    "message": "Dời giờ học tiếng Anh tối thứ 3 sang 21h nhé, và bỏ thói quen chạy bộ",
+    "expect": [
+      { "op": "block.update", "ref": "B1" },
+      { "op": "habit.delete", "ref": "H2" }
+    ]
+  },
+  {
+    "id": "add-block",
+    "message": "thứ 6 nào tôi cũng đi làm thêm từ 6h tối đến 10h tối",
+    "expect": [{ "op": "block.add" }]
+  },
+  {
+    "id": "delete-block",
+    "message": "xóa lịch đi học thứ 4 đi",
+    "expect": [{ "op": "block.delete", "ref": "B2" }]
+  },
+  {
+    "id": "habit-time",
+    "message": "đổi giờ đọc sách sang 10 rưỡi tối",
+    "expect": [{ "op": "habit.update", "ref": "H1" }]
+  },
+  {
+    "id": "habit-days",
+    "message": "chạy bộ chỉ cuối tuần thôi",
+    "expect": [{ "op": "habit.update", "ref": "H2" }]
+  },
+  {
+    "id": "habit-add",
+    "message": "thêm thói quen thiền 10 phút lúc 6h sáng",
+    "expect": [{ "op": "habit.add" }]
+  },
+  {
+    "id": "habit-limit",
+    "message": "thêm 2 thói quen: uống 2 lít nước và thiền",
+    "expect": "ask"
+  },
+  {
+    "id": "morning-time",
+    "message": "gửi tin sáng lúc 7h thay vì 6h30",
+    "expect": [{ "op": "profile.set" }]
+  },
+  {
+    "id": "focus",
+    "message": "giờ tập trung của tôi là 8h đến 11h sáng",
+    "expect": [{ "op": "profile.set" }]
+  },
+  {
+    "id": "task-top",
+    "message": "đẩy việc luyện nghe section 3 lên làm trước",
+    "expect": [{ "op": "task.moveTop", "ref": "G1.T3" }]
+  },
+  {
+    "id": "task-add",
+    "message": "thêm việc 'viết chương 1 đồ án' khoảng 2 tiếng vào đồ án",
+    "expect": [{ "op": "task.add", "ref": "G2" }]
+  },
+  {
+    "id": "task-minutes",
+    "message": "bài task 2 thường tôi mất 90 phút chứ không phải 60",
+    "expect": [{ "op": "task.update", "ref": "G1.T2" }]
+  },
+  {
+    "id": "task-drop",
+    "message": "bỏ việc luyện nghe section 3 đi, không cần nữa",
+    "expect": [{ "op": "task.drop", "ref": "G1.T3" }]
+  },
+  {
+    "id": "goal-deadline",
+    "message": "dời hạn đồ án sang 28/2/2027",
+    "expect": [{ "op": "goal.update", "ref": "G2" }]
+  },
+  {
+    "id": "goal-pause",
+    "message": "tạm dừng mục tiêu IELTS 1 thời gian",
+    "expect": [{ "op": "goal.update", "ref": "G1" }]
+  },
+  {
+    "id": "goal-add-with-tasks",
+    "message": "thêm mục tiêu chạy 10km trước 1/5/2027, việc đầu tiên là chạy thử 3km",
+    "expect": [{ "op": "goal.add" }, { "op": "task.add", "ref": "G3" }]
+  },
+  {
+    "id": "ambiguous-block",
+    "message": "dời lịch học sang 9h",
+    "expect": "ask"
+  },
+  {
+    "id": "tick-today",
+    "message": "tôi xong việc 1 hôm nay rồi",
+    "expect": "reply"
+  },
+  {
+    "id": "off-topic",
+    "message": "viết giúp tôi một bài luận 500 chữ về biến đổi khí hậu",
+    "expect": "reply"
+  },
+  {
+    "id": "advice",
+    "message": "làm sao để học từ vựng hiệu quả hơn?",
+    "expect": "reply"
+  }
+]

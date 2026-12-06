@@ -8,7 +8,9 @@ export const botCopy = {
     "Mỗi sáng mình sẽ nhắn bạn 3 việc quan trọng nhất trong ngày, kèm giờ hợp lý để làm. " +
     "Mỗi tối mình gửi một tin để bạn chốt ngày.\n\n" +
     "Để bắt đầu, hãy thiết lập trên web rồi gửi mã liên kết cho mình.",
-  ping: "Mình vẫn đang chạy. Hiện mình chưa hiểu tin nhắn tự do, bạn dùng các nút trong tin sáng và tin tối nhé.",
+  ping:
+    "Mình chưa hiểu lệnh này. Bạn có thể nhắn bằng lời (ví dụ: dời giờ học thứ 3 sang 21h), " +
+    "hoặc dùng /homnay, /muctieu, /lich, /web.",
   chatId: (id: string) => `Mã chat của bạn: ${id}`,
   linked:
     "Đã kết nối Telegram với tài khoản của bạn. Mỗi sáng mình sẽ nhắn 3 việc theo giờ bạn đặt trên web.",

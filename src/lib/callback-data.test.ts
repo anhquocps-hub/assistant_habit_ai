@@ -2,12 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   encodeEveningCallback,
   encodeHabitCallback,
+  encodeProposalCallback,
   encodeTaskCallback,
   parseCallback,
 } from "./callback-data";
 
 const DAY = "2026-11-24";
 const LOG = "0b5c2f1e-8d4a-4c3b-9e2f-1a2b3c4d5e6f";
+
+describe("proposal callback data", () => {
+  it("round-trips apply and cancel within 64 bytes", () => {
+    const yes = encodeProposalCallback(LOG.toUpperCase(), true);
+    expect(yes).toBe(`a:${LOG}:y`);
+    expect(Buffer.byteLength(yes)).toBeLessThanOrEqual(64);
+    expect(parseCallback(yes)).toEqual({ kind: "proposal", proposalId: LOG, apply: true });
+    expect(parseCallback(encodeProposalCallback(LOG, false))).toMatchObject({ apply: false });
+    expect(parseCallback(`a:${LOG}:z`)).toBeNull();
+    expect(parseCallback("a:not-a-uuid:y")).toBeNull();
+  });
+});
 
 describe("callback data", () => {
   it("round-trips every kind and stays within 64 bytes", () => {

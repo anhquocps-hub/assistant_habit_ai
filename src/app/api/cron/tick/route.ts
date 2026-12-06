@@ -5,6 +5,7 @@
 import { Api } from "grammy";
 import { runTick } from "@/bot/tick";
 import { createTelegramChannel } from "@/channels/telegram";
+import { deleteOldChatMessages } from "@/db/chat-repo";
 import { getDb } from "@/db/client";
 import { createPlanRepo } from "@/db/plan-repo";
 import { hasBearerSecret } from "@/lib/auth";
@@ -19,7 +20,20 @@ export async function POST(req: Request): Promise<Response> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return Response.json({ error: "TELEGRAM_BOT_TOKEN missing" }, { status: 500 });
 
-  return Response.json(
-    await runTick(createPlanRepo(getDb()), createTelegramChannel(new Api(token)), new Date()),
-  );
+  const now = new Date();
+  const result = await runTick(createPlanRepo(getDb()), createTelegramChannel(new Api(token)), now);
+  try {
+    await deleteOldChatMessages(getDb(), new Date(now.getTime() - CHAT_HISTORY_KEEP_MS));
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "chat_cleanup_failed",
+        error: error instanceof Error ? error.name : "unknown",
+      }),
+    );
+  }
+  return Response.json(result);
 }
+
+/** Chat history is kept 7 days (giaidoan-chat-ai §8, decision 3). */
+const CHAT_HISTORY_KEEP_MS = 7 * 24 * 60 * 60 * 1000;

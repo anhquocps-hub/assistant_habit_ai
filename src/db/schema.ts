@@ -60,6 +60,8 @@ export const users = pgTable("users", {
   telegramChatId: text("telegram_chat_id").unique(),
   telegramLinkCode: text("telegram_link_code").unique(),
   telegramLinkCodeExpiresAt: timestamp("telegram_link_code_expires_at", { withTimezone: true }),
+  /** A chat AI call is running until this time: one call per user at a time (giaidoan-chat-ai §8). */
+  chatBusyUntil: timestamp("chat_busy_until", { withTimezone: true }),
   ...timestamps,
 }).enableRLS();
 
@@ -284,6 +286,53 @@ export const planItems = pgTable(
     uniqueIndex("plan_items_plan_slot_idx").on(t.dailyPlanId, t.slot),
     check("plan_items_slot_check", sql`${t.slot} between 1 and 3`),
   ],
+).enableRLS();
+
+export const chatRole = pgEnum("chat_role", ["user", "bot"]);
+export const chatProposalStatus = pgEnum("chat_proposal_status", [
+  "pending",
+  "applied",
+  "cancelled",
+  "expired",
+  "failed",
+]);
+
+/** Short chat history for the Telegram AI (giaidoan-chat-ai §3.4). Kept 7 days. */
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: chatRole("role").notNull(),
+    text: text("text").notNull(),
+    /** Telegram update_id of an incoming message; unique so a resent update is handled once. */
+    telegramUpdateId: text("telegram_update_id").unique(),
+    ...timestamps,
+  },
+  (t) => [index("chat_messages_user_created_idx").on(t.userId, t.createdAt)],
+).enableRLS();
+
+/** Changes the AI proposed, waiting for the user's "Áp dụng" / "Hủy" press. */
+export const chatProposals = pgTable(
+  "chat_proposals",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ops: jsonb("ops").notNull(),
+    /** Identity of every entity the ops refer to, checked again when applying. */
+    refs: jsonb("refs").notNull(),
+    /** Preview text (HTML), reused when the message is edited after the press. */
+    summary: text("summary").notNull(),
+    status: chatProposalStatus("status").notNull().default("pending"),
+    messageId: text("message_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ...timestamps,
+  },
+  (t) => [index("chat_proposals_user_idx").on(t.userId, t.status)],
 ).enableRLS();
 
 export const roadmapGenerations = pgTable(

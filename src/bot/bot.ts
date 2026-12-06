@@ -1,9 +1,17 @@
-import { Bot } from "grammy";
+import { Bot, type Api } from "grammy";
 import { createTelegramChannel } from "@/channels/telegram";
 import { botCopy, callbackCopy } from "@/copy/bot";
 import { normalizeLinkCode } from "@/lib/link-code";
+import { parseCallback } from "@/lib/callback-data";
 import type { PlanRepo } from "./plan-repo";
 import { handleCallback } from "./callback";
+import {
+  CHAT_COMMANDS,
+  handleChatCommand,
+  handleChatText,
+  handleProposalPress,
+  type ChatDeps,
+} from "./chat";
 
 export type LinkByCode = (
   code: string,
@@ -15,6 +23,8 @@ export interface BotDeps {
   getRepo?: () => PlanRepo;
   /** Links a chat to the account that generated the code (setup step 4). */
   linkByCode?: LinkByCode;
+  /** Chat with AI and quick commands (giaidoan-chat-ai). Without it, free text gets a fixed reply. */
+  getChat?: (api: Api) => ChatDeps;
 }
 
 /** Handles `/start` and `/start CODE` (deep link t.me/<bot>?start=CODE). Exported for tests. */
@@ -40,6 +50,13 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
   // Dev helper: tells you your chat id.
   bot.command("id", (ctx) => ctx.reply(botCopy.chatId(String(ctx.chat.id))));
 
+  for (const name of CHAT_COMMANDS) {
+    bot.command(name, async (ctx) => {
+      if (!deps.getChat) return ctx.reply(botCopy.ping);
+      await handleChatCommand(deps.getChat(ctx.api), String(ctx.chat.id), name);
+    });
+  }
+
   bot.on("callback_query:data", async (ctx) => {
     const message = ctx.callbackQuery.message;
     if (!deps.getRepo || !message) {
@@ -54,16 +71,19 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
       await ctx.answerCallbackQuery({ text });
     };
     try {
-      const text = await handleCallback(
-        deps.getRepo(),
-        createTelegramChannel(ctx.api),
-        {
-          chatId: String(message.chat.id),
-          messageId: String(message.message_id),
-          data: ctx.callbackQuery.data,
-        },
-        answer,
-      );
+      const parsed = parseCallback(ctx.callbackQuery.data);
+      const press = { chatId: String(message.chat.id), messageId: String(message.message_id) };
+      const text =
+        parsed?.kind === "proposal"
+          ? deps.getChat
+            ? await handleProposalPress(deps.getChat(ctx.api), press, parsed)
+            : callbackCopy.invalid
+          : await handleCallback(
+              deps.getRepo(),
+              createTelegramChannel(ctx.api),
+              { ...press, data: ctx.callbackQuery.data },
+              answer,
+            );
       await answer(text);
     } catch (error) {
       logError("callback_failed", ctx.update.update_id, error);
@@ -71,7 +91,15 @@ export function createBot(token: string, deps: BotDeps = {}): Bot {
     }
   });
 
-  bot.on("message:text", (ctx) => ctx.reply(botCopy.ping));
+  bot.on("message:text", async (ctx) => {
+    // Unknown commands are not sent to the AI.
+    if (!deps.getChat || ctx.message.text.startsWith("/")) return ctx.reply(botCopy.ping);
+    await handleChatText(deps.getChat(ctx.api), {
+      chatId: String(ctx.chat.id),
+      updateId: String(ctx.update.update_id),
+      text: ctx.message.text,
+    });
+  });
 
   bot.catch((err) => logError("bot_error", err.ctx.update.update_id, err.error));
   return bot;

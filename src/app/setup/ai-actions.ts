@@ -5,13 +5,10 @@
  */
 import { z } from "zod";
 import { proposeRoadmap, type Proposal } from "@/ai/propose";
-import { createAnthropicProvider } from "@/ai/providers/anthropic";
-import { createOpenAiProvider } from "@/ai/providers/openai";
-import type { LlmProvider } from "@/ai/providers/types";
+import { providersFromStoredKey } from "@/ai/providers/from-user-key";
 import { getDb } from "@/db/client";
 import { createPlanRepo } from "@/db/plan-repo";
 import { loadGoalForAi, loadUserKey, saveGeneration } from "@/db/roadmap-repo";
-import { decryptSecret } from "@/lib/crypto";
 import { toDateKey } from "@/lib/time";
 import { requireUser } from "@/server/session";
 import type { ActionResult } from "./actions";
@@ -33,24 +30,9 @@ export async function generateRoadmapAction(input: unknown): Promise<ActionResul
   const stored = await loadUserKey(db, user.id);
   if (!stored) return { ok: false, error: "no_key" };
 
-  let apiKey: string;
-  try {
-    apiKey = decryptSecret(stored.encrypted);
-  } catch {
-    return { ok: false, error: "key_unreadable" };
-  }
-
-  let provider: LlmProvider;
-  let fallbackProvider: LlmProvider | undefined;
-  if (stored.provider === "anthropic") {
-    provider = createAnthropicProvider(apiKey, stored.model ?? undefined);
-  } else {
-    const base = { apiKey, baseURL: stored.baseUrl ?? undefined, model: stored.model ?? undefined };
-    provider = createOpenAiProvider({ ...base, jsonMode: "json_schema" });
-    // Some gateways reject json_schema: retry once in plain JSON mode.
-    if (stored.baseUrl)
-      fallbackProvider = createOpenAiProvider({ ...base, jsonMode: "json_object" });
-  }
+  const providers = providersFromStoredKey(stored);
+  if (!providers) return { ok: false, error: "key_unreadable" };
+  const { provider, fallbackProvider } = providers;
 
   const today = toDateKey(new Date(), user.timeZone);
   let schedule;

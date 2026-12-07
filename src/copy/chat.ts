@@ -136,6 +136,7 @@ export const chatCopy = {
   noKey: (webUrl: string | null) =>
     "Để chat với mình bằng lời, bạn cần nhập API key của mô hình AI trên web (mục Cài đặt)." +
     (webUrl ? `\n${webUrl}` : "") +
+    "\n\nKhi chat, tin nhắn và dữ liệu của bạn được gửi tới nhà cung cấp AI bạn chọn, dùng key của bạn." +
     "\n\nKhông có key bạn vẫn nhận tin sáng, tin tối và dùng các lệnh /homnay, /muctieu, /lich.",
   keyUnreadable:
     "Mình không đọc được API key đã lưu. Bạn nhập lại key trên web (mục Cài đặt) giúp mình nhé.",

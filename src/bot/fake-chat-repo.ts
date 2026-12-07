@@ -12,6 +12,8 @@ export interface FakeChatState {
   busyUntil: Date | null;
   saves: number;
   failSave: boolean;
+  /** Runs inside saveIfFresh before the fresh read (to change data "concurrently" in tests). */
+  beforeSave: (() => Promise<void>) | null;
   today: MorningMessageView | null;
 }
 
@@ -32,6 +34,7 @@ export function createFakeChatRepo(opts: {
     busyUntil: null,
     saves: 0,
     failSave: false,
+    beforeSave: null,
     today: opts.today ?? null,
   };
 
@@ -70,10 +73,14 @@ export function createFakeChatRepo(opts: {
     async loadToday() {
       return state.today;
     },
-    async saveChanges(_u, changes) {
+    async saveIfFresh(_u, build) {
+      if (state.beforeSave) await state.beforeSave();
+      const changes = build(structuredClone(state.setup));
+      if (!changes) return "stale";
       if (state.failSave) throw new Error("db down");
       state.saves++;
-      const s = state.setup;
+      // Built on a copy and swapped in at the end: all-or-nothing like the real transaction.
+      const s = structuredClone(state.setup);
       if (changes.profile) {
         const { timeZone, ...rest } = changes.profile;
         s.timeZone = timeZone;
@@ -117,6 +124,8 @@ export function createFakeChatRepo(opts: {
           return { ...h, id, key: id };
         });
       }
+      state.setup = s;
+      return "saved";
     },
     async createProposal(p) {
       const id = randomUUID();

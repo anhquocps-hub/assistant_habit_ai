@@ -387,6 +387,7 @@ function ApiKeySection({ state, setState }: StepProps) {
     <div className="sub">
       <h2>{ak.title}</h2>
       <p className="hint">{ak.hint}</p>
+      <p className="hint">{ak.privacy}</p>
       {state.apiKey && (
         <div className="btnrow">
           <span className="status ok">

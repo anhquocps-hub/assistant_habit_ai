@@ -7,7 +7,9 @@ export const botCopy = {
     "Chào bạn, mình là Trợ lý 3 việc.\n\n" +
     "Mỗi sáng mình sẽ nhắn bạn 3 việc quan trọng nhất trong ngày, kèm giờ hợp lý để làm. " +
     "Mỗi tối mình gửi một tin để bạn chốt ngày.\n\n" +
-    "Để bắt đầu, hãy thiết lập trên web rồi gửi mã liên kết cho mình.",
+    "Để bắt đầu, hãy thiết lập trên web rồi gửi mã liên kết cho mình.\n\n" +
+    "Nếu bạn nhập API key trên web, bạn có thể nhắn cho mình bằng lời. Khi đó tin nhắn và dữ liệu " +
+    "của bạn được gửi tới nhà cung cấp AI bạn chọn, dùng key của bạn. Tin chat được giữ 7 ngày, gõ /quen để xóa ngay.",
   ping:
     "Mình chưa hiểu lệnh này. Bạn có thể nhắn bằng lời (ví dụ: dời giờ học thứ 3 sang 21h), " +
     "hoặc dùng /homnay, /muctieu, /lich, /web.",

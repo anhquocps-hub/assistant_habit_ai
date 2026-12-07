@@ -242,16 +242,14 @@ async function applyClaimed(
   finish: (note: string) => Promise<void>,
 ): Promise<string> {
   const { repo } = deps;
-  const fresh = await repo.loadSetup(p.userId);
-  const again = applyOps(fresh, p.ops);
-  if (!again.ok || !sameRefs(p.refs, again.refs)) {
-    await repo.setProposalStatus(p.id, "failed");
-    await finish(copy.staleNote);
-    logOf(deps)({ event: "proposal_stale", userId: p.userId });
-    return copy.toastStale;
-  }
+  // The ops are applied again to data read inside the save transaction: if anything they touch
+  // changed since the preview, nothing is written.
+  let saved: "saved" | "stale";
   try {
-    await repo.saveChanges(p.userId, again.changes);
+    saved = await repo.saveIfFresh(p.userId, (fresh) => {
+      const again = applyOps(fresh, p.ops);
+      return again.ok && sameRefs(p.refs, again.refs) ? again.changes : null;
+    });
   } catch (error) {
     await repo.setProposalStatus(p.id, "failed");
     logOf(deps)({
@@ -261,6 +259,12 @@ async function applyClaimed(
     });
     await finish(copy.failedNote);
     return copy.toastFailed;
+  }
+  if (saved === "stale") {
+    await repo.setProposalStatus(p.id, "failed");
+    await finish(copy.staleNote);
+    logOf(deps)({ event: "proposal_stale", userId: p.userId });
+    return copy.toastStale;
   }
   await finish(copy.appliedNote);
   await repo.saveBotMessage(p.userId, "(Bạn đã bấm Áp dụng, thay đổi đã được lưu.)");

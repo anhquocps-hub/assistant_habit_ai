@@ -42,7 +42,15 @@ export interface ChatRepo {
   loadSetup(userId: string): Promise<ChatSetup>;
   /** Today's morning message (no buttons needed), or null if none went out. */
   loadToday(userId: string, dateKey: string): Promise<MorningMessageView | null>;
-  saveChanges(userId: string, changes: AppliedChanges): Promise<void>;
+  /**
+   * All-or-nothing save (giaidoan-chat-ai-2 §4): locks the user, reads fresh data, asks `build` for
+   * the changes, and saves every part in ONE transaction. "stale" when `build` refuses the fresh
+   * data (nothing is written). Throws (and writes nothing) when a save fails.
+   */
+  saveIfFresh(
+    userId: string,
+    build: (fresh: ChatSetup) => AppliedChanges | null,
+  ): Promise<"saved" | "stale">;
 
   createProposal(p: {
     userId: string;

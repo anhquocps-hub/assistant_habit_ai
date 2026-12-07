@@ -187,6 +187,24 @@ describe("chat: proposals", () => {
     expect(s.state.setup.habits[1]?.id).not.toBe(H2);
   });
 
+  it("checks freshness inside the save, not before it", async () => {
+    const s = setup({
+      answers: [reply("Mình sẽ xóa thói quen chạy bộ.", [op("habit.delete", { ref: "H2" })])],
+    });
+    await s.send("bỏ chạy bộ");
+    const b = s.lastButtons();
+    // The web saves right after the press read the data, before the chat save got the lock.
+    s.state.beforeSave = async () => {
+      s.state.setup.habits[1] = {
+        ...s.state.setup.habits[1]!,
+        id: "cccccccc-0000-4000-8000-000000000002",
+      };
+    };
+    expect(await s.press(b.apply, b.messageId)).toBe(chatCopy.toastStale);
+    expect(s.state.saves).toBe(0);
+    expect(s.state.setup.habits).toHaveLength(2);
+  });
+
   it("explains invalid ops instead of proposing them", async () => {
     const s = setup({
       answers: [
@@ -208,6 +226,8 @@ describe("chat: proposals", () => {
     const b = s.lastButtons();
     expect(await s.press(b.apply, b.messageId)).toBe(chatCopy.toastFailed);
     expect(s.edits.at(-1)?.message.html).toContain(chatCopy.failedNote);
+    expect(s.state.setup.blocks).toEqual(sampleSetup().blocks);
+    expect(s.state.proposals[0]?.status).toBe("failed");
   });
 
   it("adds tasks to a goal", async () => {

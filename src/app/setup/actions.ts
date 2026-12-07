@@ -68,14 +68,17 @@ export async function saveGoalsStepAction(
   const parsed = GoalsStepSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   try {
-    const db = getDb();
-    const goalIds = await saveGoals(db, user.id, parsed.data.goals);
-    const taskIds: Record<string, string> = {};
-    for (const [goalKey, tasks] of Object.entries(parsed.data.tasks)) {
-      const goalId = goalIds[goalKey];
-      if (goalId) Object.assign(taskIds, await saveTasks(db, user.id, goalId, tasks));
-    }
-    return { ok: true, data: { goalIds, taskIds } };
+    // One transaction: a failed task list never leaves the goal list half saved.
+    const data = await getDb().transaction(async (tx) => {
+      const goalIds = await saveGoals(tx, user.id, parsed.data.goals);
+      const taskIds: Record<string, string> = {};
+      for (const [goalKey, tasks] of Object.entries(parsed.data.tasks)) {
+        const goalId = goalIds[goalKey];
+        if (goalId) Object.assign(taskIds, await saveTasks(tx, user.id, goalId, tasks));
+      }
+      return { goalIds, taskIds };
+    });
+    return { ok: true, data };
   } catch (error) {
     logFailure("saveGoalsStep", error);
     return { ok: false, error: "server" };
@@ -103,9 +106,11 @@ export async function saveHabitsStepAction(
   const parsed = HabitsStepSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   try {
-    const db = getDb();
-    await saveProfile(db, user.id, parsed.data.profile);
-    return { ok: true, data: await saveHabits(db, user.id, parsed.data.habits) };
+    const data = await getDb().transaction(async (tx) => {
+      await saveProfile(tx, user.id, parsed.data.profile);
+      return saveHabits(tx, user.id, parsed.data.habits);
+    });
+    return { ok: true, data };
   } catch (error) {
     logFailure("saveHabitsStep", error);
     return { ok: false, error: "server" };

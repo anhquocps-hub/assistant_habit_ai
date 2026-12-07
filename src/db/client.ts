@@ -20,4 +20,9 @@ export function getDb() {
   return cached;
 }
 
+export type Db = ReturnType<typeof getDb>;
+export type DbTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** A connection or an open transaction. `.transaction()` on a transaction opens a savepoint. */
+export type DbOrTx = Db | DbTx;
+
 export { schema };

@@ -3,12 +3,27 @@ import { and, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { ChatOpSchema } from "@/ai/chat-schema";
 import type { ChatRepo, StoredProposal } from "@/bot/chat-repo";
-import type { getDb } from "./client";
+import type { ChatSetup } from "@/chat/apply-ops";
+import type { Db } from "./client";
 import { createPlanRepo } from "./plan-repo";
 import { chatMessages, chatProposals, dailyPlans, users } from "./schema";
-import { loadSetup, saveBlocks, saveGoals, saveHabits, saveProfile, saveTasks } from "./setup-repo";
+import {
+  loadSetup,
+  saveBlocks,
+  saveGoals,
+  saveHabits,
+  saveProfile,
+  saveTasks,
+  type SetupData,
+} from "./setup-repo";
 
-type Db = ReturnType<typeof getDb>;
+const toChatSetup = (s: SetupData): ChatSetup => ({
+  timeZone: s.timeZone,
+  profile: s.profile,
+  goals: s.goals,
+  blocks: s.blocks,
+  habits: s.habits,
+});
 
 const OpsSchema = z.array(ChatOpSchema);
 const RefsSchema = z.record(z.string(), z.string());
@@ -78,14 +93,7 @@ export function createChatRepo(db: Db): ChatRepo {
     },
 
     async loadSetup(userId) {
-      const s = await loadSetup(db, userId);
-      return {
-        timeZone: s.timeZone,
-        profile: s.profile,
-        goals: s.goals,
-        blocks: s.blocks,
-        habits: s.habits,
-      };
+      return toChatSetup(await loadSetup(db, userId));
     },
 
     async loadToday(userId, dateKey) {
@@ -98,16 +106,24 @@ export function createChatRepo(db: Db): ChatRepo {
       return createPlanRepo(db).loadMorningView(plan.id);
     },
 
-    // Same order and functions as the web's Server Actions (src/app/setup/actions.ts).
-    async saveChanges(userId, changes) {
-      if (changes.profile) await saveProfile(db, userId, changes.profile);
-      const goalIds = changes.goals ? await saveGoals(db, userId, changes.goals) : {};
-      for (const [goalKey, list] of Object.entries(changes.tasks)) {
-        const goalId = goalIds[goalKey] ?? (goalKey.startsWith("new-") ? undefined : goalKey);
-        if (goalId) await saveTasks(db, userId, goalId, list);
-      }
-      if (changes.blocks) await saveBlocks(db, userId, changes.blocks);
-      if (changes.habits) await saveHabits(db, userId, changes.habits);
+    // Same order and functions as the web's Server Actions (src/app/setup/actions.ts), in one
+    // transaction. Locking the user row makes a concurrent save (web or another press) wait, so
+    // the freshness check and the writes see the same data.
+    async saveIfFresh(userId, build) {
+      return db.transaction(async (tx) => {
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+        const changes = build(toChatSetup(await loadSetup(tx, userId)));
+        if (!changes) return "stale";
+        if (changes.profile) await saveProfile(tx, userId, changes.profile);
+        const goalIds = changes.goals ? await saveGoals(tx, userId, changes.goals) : {};
+        for (const [goalKey, list] of Object.entries(changes.tasks)) {
+          const goalId = goalIds[goalKey] ?? (goalKey.startsWith("new-") ? undefined : goalKey);
+          if (goalId) await saveTasks(tx, userId, goalId, list);
+        }
+        if (changes.blocks) await saveBlocks(tx, userId, changes.blocks);
+        if (changes.habits) await saveHabits(tx, userId, changes.habits);
+        return "saved";
+      });
     },
 
     async createProposal(p) {

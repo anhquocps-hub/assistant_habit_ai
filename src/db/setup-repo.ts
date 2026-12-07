@@ -7,10 +7,14 @@ import type {
   ProfileInput,
   TaskInput,
 } from "@/lib/setup-schemas";
-import type { getDb } from "./client";
+import type { DbOrTx } from "./client";
 import { blocks, goals, habits, llmKeys, profiles, tasks, users } from "./schema";
 
-type Db = ReturnType<typeof getDb>;
+/**
+ * Every function takes a connection or an open transaction. Called inside a transaction, their own
+ * `.transaction()` becomes a savepoint, so a caller can save several parts all-or-nothing.
+ */
+type Db = DbOrTx;
 
 export interface SetupTask {
   id: string;

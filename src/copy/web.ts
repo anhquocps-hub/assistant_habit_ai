@@ -243,7 +243,9 @@ export const webCopy = {
   },
   apiKey: {
     title: "Model AI và API key (không bắt buộc)",
-    hint: "Dùng cho tính năng tạo lộ trình bằng AI ở bản sau. Bạn tự trả phí cho nhà cung cấp. Key được mã hóa trước khi lưu và không bao giờ hiện lại đầy đủ.",
+    hint: "Dùng để tạo lộ trình bằng AI và để chat với bot trên Telegram. Bạn tự trả phí cho nhà cung cấp. Key được mã hóa trước khi lưu và không bao giờ hiện lại đầy đủ.",
+    privacy:
+      "Khi bạn chat với bot hoặc tạo lộ trình, mục tiêu, danh sách việc, lịch tuần, thói quen và tin nhắn của bạn được gửi tới nhà cung cấp AI bạn chọn ở đây (hoặc tới cổng bạn nhập), dùng key của bạn. Ứng dụng không dùng dữ liệu này vào việc khác. Tin chat được giữ 7 ngày, gõ /quen trên Telegram để xóa ngay.",
     provider: "Nhà cung cấp",
     providers: {
       anthropic: "Claude (Anthropic)",

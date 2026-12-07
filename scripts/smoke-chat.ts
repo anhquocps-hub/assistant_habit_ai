@@ -209,6 +209,49 @@ async function main() {
     );
     check((await loadSetup(db, userId)).habits[0]?.title === "Thiền", "thói quen mới vẫn còn");
 
+    // All-or-nothing (giaidoan-chat-ai-2 §4): the week blocks are saved first, then the habits
+    // fail (an id that is not a uuid). The blocks must be rolled back too.
+    const beforeFail = await loadSetup(db, userId);
+    let threw = false;
+    try {
+      await repo.saveIfFresh(userId, () => ({
+        tasks: {},
+        blocks: [
+          {
+            weekday: 1,
+            startMinute: 360,
+            endMinute: 420,
+            title: "Không được lưu",
+            repeatWeeks: 1,
+            anchorDate: null,
+          },
+        ],
+        habits: [
+          {
+            id: "not-a-uuid",
+            key: "bad",
+            title: "Lỗi",
+            minute: null,
+            durationMinutes: 10,
+            weekdays: [1],
+            chainKey: null,
+          },
+        ],
+      }));
+    } catch {
+      threw = true;
+    }
+    const afterFail = await loadSetup(db, userId);
+    check(threw, "lưu thói quen lỗi thì báo lỗi");
+    check(
+      JSON.stringify(afterFail.blocks) === JSON.stringify(beforeFail.blocks),
+      "lưu lỗi giữa chừng: lịch tuần không đổi (đã hoàn lại)",
+    );
+    check(
+      JSON.stringify(afterFail.habits) === JSON.stringify(beforeFail.habits),
+      "lưu lỗi giữa chừng: thói quen không đổi",
+    );
+
     const history = await repo.loadHistory(userId, new Date(0), 50);
     check(
       history.some((h) => h.role === "bot"),

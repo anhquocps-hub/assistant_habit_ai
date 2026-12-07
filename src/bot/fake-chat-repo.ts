@@ -1,8 +1,9 @@
 /** In-memory ChatRepo for chat tests. Only imported by *.test.ts files. */
 import { randomUUID } from "node:crypto";
 import type { ChatSetup } from "@/chat/apply-ops";
+import type { TraceRecord } from "@/chat/trace";
 import type { MorningMessageView } from "@/copy/morning-message";
-import type { ChatHistoryItem } from "../../prompts/chat.v1";
+import type { ChatHistoryItem } from "../../prompts/chat.v2";
 import type { ChatRepo, ProposalStatus, StoredProposal } from "./chat-repo";
 
 export interface FakeChatState {
@@ -15,6 +16,8 @@ export interface FakeChatState {
   /** Runs inside saveIfFresh before the fresh read (to change data "concurrently" in tests). */
   beforeSave: (() => Promise<void>) | null;
   today: MorningMessageView | null;
+  traces: TraceRecord[];
+  failTrace: boolean;
 }
 
 export function createFakeChatRepo(opts: {
@@ -35,6 +38,8 @@ export function createFakeChatRepo(opts: {
     saves: 0,
     failSave: false,
     beforeSave: null,
+    traces: [],
+    failTrace: false,
     today: opts.today ?? null,
   };
 
@@ -152,6 +157,10 @@ export function createFakeChatRepo(opts: {
     },
     async setProposalStatus(id, status: ProposalStatus) {
       find(id)!.status = status;
+    },
+    async saveTrace(t) {
+      if (state.failTrace) throw new Error("trace db down");
+      state.traces.push(t);
     },
   };
 

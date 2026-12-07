@@ -4,8 +4,9 @@
  */
 import type { ChatOp } from "@/ai/chat-schema";
 import type { AppliedChanges, ChatSetup } from "@/chat/apply-ops";
+import type { TraceRecord } from "@/chat/trace";
 import type { MorningMessageView } from "@/copy/morning-message";
-import type { ChatHistoryItem } from "../../prompts/chat.v1";
+import type { ChatHistoryItem } from "../../prompts/chat.v2";
 
 export interface ChatUser {
   userId: string;
@@ -23,6 +24,8 @@ export interface StoredProposal {
   status: ProposalStatus;
   messageId: string | null;
   expiresAt: Date;
+  /** Trace of the message that created it (giaidoan-chat-ai-2 §6). */
+  traceId: string | null;
 }
 
 export interface ChatRepo {
@@ -58,6 +61,7 @@ export interface ChatRepo {
     refs: Record<string, string>;
     summary: string;
     expiresAt: Date;
+    traceId: string | null;
   }): Promise<string>;
   setProposalMessage(id: string, messageId: string): Promise<void>;
   /** Marks the user's pending proposals cancelled and returns them (to remove their buttons). */
@@ -68,4 +72,7 @@ export interface ChatRepo {
   finishProposal(id: string, status: Exclude<ProposalStatus, "pending">): Promise<boolean>;
   /** Unconditional status change (after a claimed proposal could not be applied). */
   setProposalStatus(id: string, status: ProposalStatus): Promise<void>;
+
+  /** Stores one trace (no text inside, see src/chat/trace.ts). */
+  saveTrace(trace: TraceRecord): Promise<void>;
 }

@@ -23,6 +23,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { TRACE_KINDS, TRACE_OUTCOMES } from "../chat/trace-enums";
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const timestamps = {
@@ -330,9 +331,57 @@ export const chatProposals = pgTable(
     status: chatProposalStatus("status").notNull().default("pending"),
     messageId: text("message_id"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Trace of the message that created it; the press trace points back to it. */
+    traceId: uuid("trace_id"),
     ...timestamps,
   },
   (t) => [index("chat_proposals_user_idx").on(t.userId, t.status)],
+).enableRLS();
+
+export const chatTraceKind = pgEnum("chat_trace_kind", TRACE_KINDS);
+export const chatTraceOutcome = pgEnum("chat_trace_outcome", TRACE_OUTCOMES);
+export const chatProviderKind = pgEnum("chat_provider_kind", [
+  "anthropic",
+  "openai",
+  "openai-gateway",
+]);
+
+/**
+ * One handled chat message, command or button press (giaidoan-chat-ai-2 §6). No text of any kind:
+ * codes, numbers and timings only. Kept 90 days; deleted with the user.
+ */
+export const chatTraces = pgTable(
+  "chat_traces",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id"),
+    proposalId: uuid("proposal_id"),
+    kind: chatTraceKind("kind").notNull(),
+    outcome: chatTraceOutcome("outcome").notNull(),
+    errorCode: text("error_code"),
+    promptVersion: text("prompt_version"),
+    provider: chatProviderKind("provider"),
+    model: text("model"),
+    opsCount: smallint("ops_count"),
+    opKinds: text("op_kinds")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    historyLen: smallint("history_len"),
+    aiAttempts: smallint("ai_attempts"),
+    tokensIn: integer("tokens_in"),
+    tokensOut: integer("tokens_out"),
+    tokensCacheRead: integer("tokens_cache_read"),
+    tokensCacheWrite: integer("tokens_cache_write"),
+    totalMs: integer("total_ms").notNull(),
+    steps: jsonb("steps").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("chat_traces_user_created_idx").on(t.userId, t.createdAt),
+    index("chat_traces_created_idx").on(t.createdAt),
+  ],
 ).enableRLS();
 
 export const roadmapGenerations = pgTable(

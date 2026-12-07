@@ -6,7 +6,7 @@ import type { ChatRepo, StoredProposal } from "@/bot/chat-repo";
 import type { ChatSetup } from "@/chat/apply-ops";
 import type { Db } from "./client";
 import { createPlanRepo } from "./plan-repo";
-import { chatMessages, chatProposals, dailyPlans, users } from "./schema";
+import { chatMessages, chatProposals, chatTraces, dailyPlans, users } from "./schema";
 import {
   loadSetup,
   saveBlocks,
@@ -38,6 +38,7 @@ export function createChatRepo(db: Db): ChatRepo {
     status: row.status,
     messageId: row.messageId,
     expiresAt: row.expiresAt,
+    traceId: row.traceId,
   });
 
   return {
@@ -135,6 +136,7 @@ export function createChatRepo(db: Db): ChatRepo {
           refs: p.refs,
           summary: p.summary,
           expiresAt: p.expiresAt,
+          traceId: p.traceId,
         })
         .returning({ id: chatProposals.id });
       return row!.id;
@@ -175,7 +177,17 @@ export function createChatRepo(db: Db): ChatRepo {
     async setProposalStatus(id, status) {
       await db.update(chatProposals).set({ status }).where(eq(chatProposals.id, id));
     },
+
+    async saveTrace(t) {
+      await db.insert(chatTraces).values(t).onConflictDoNothing({ target: chatTraces.id });
+    },
   };
+}
+
+/** Traces are kept 90 days (giaidoan-chat-ai-2 §6.3). Called by the cron tick. */
+export const TRACE_KEEP_DAYS = 90;
+export async function deleteOldChatTraces(db: Db, before: Date): Promise<void> {
+  await db.delete(chatTraces).where(lt(chatTraces.createdAt, before));
 }
 
 /** Chat history is kept 7 days (giaidoan-chat-ai §3.4). Called by the cron tick. */

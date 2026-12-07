@@ -4,7 +4,13 @@ import type { GenerateResult, LlmProvider } from "@/ai/providers/types";
 import { G1, H2, sampleSetup } from "@/chat/test-fixtures";
 import { chatCopy } from "@/copy/chat";
 import { parseCallback, type ProposalCallback } from "@/lib/callback-data";
-import { handleChatCommand, handleChatText, handleProposalPress, type ChatDeps } from "./chat";
+import {
+  errorHead,
+  handleChatCommand,
+  handleChatText,
+  handleProposalPress,
+  type ChatDeps,
+} from "./chat";
 import { createFakeChatRepo } from "./fake-chat-repo";
 import { createFakeChannel } from "./fake-repo";
 
@@ -107,7 +113,7 @@ describe("chat: questions", () => {
     expect(s.provider.prompts[1]).toContain("Người dùng: hôm nay tôi làm gì?");
     expect(s.provider.prompts[1]).toContain("Bạn: Hôm nay bạn có 3 việc.");
     expect(s.provider.prompts[1]).toContain("# Tin nhắn mới\nviệc đầu là gì?");
-    expect(s.provider.prompts[1]).toContain("B1 Thứ ba 20:00–21:00 Học tiếng Anh");
+    expect(s.provider.prompts[1]).toContain("B1 Thứ ba 20:00–21:00 «Học tiếng Anh»");
     expect(s.state.busyUntil).toBeNull();
   });
 
@@ -312,5 +318,175 @@ describe("chat: quick commands", () => {
     expect(s.state.messages).toHaveLength(0);
     await handleChatCommand(s.deps, "111", "homnay");
     expect(s.sent.at(-1)?.message.html).toBe(chatCopy.noPlanToday);
+  });
+});
+
+describe("chat: traces (giaidoan-chat-ai-2 §6)", () => {
+  const outcomes = (s: ReturnType<typeof setup>) =>
+    s.state.traces.map((t) => [t.kind, t.outcome, t.errorCode]);
+
+  it("a reply: one trace with steps, tokens and version", async () => {
+    const s = setup({
+      answers: [
+        {
+          ok: true,
+          data: reply("Hôm nay bạn có 3 việc."),
+          raw: null,
+          model: "fake-model",
+          usage: { inputTokens: 3000, outputTokens: 120, cacheReadTokens: 2048 },
+        },
+      ],
+    });
+    await s.send("hôm nay tôi làm gì?");
+    expect(s.state.traces).toHaveLength(1);
+    const t = s.state.traces[0]!;
+    expect(t).toMatchObject({
+      kind: "message",
+      outcome: "reply",
+      errorCode: null,
+      userId: "u1",
+      promptVersion: "chat.v2",
+      model: "fake-model",
+      aiAttempts: 1,
+      historyLen: 0,
+      opsCount: 0,
+      tokensIn: 3000,
+      tokensOut: 120,
+      tokensCacheRead: 2048,
+    });
+    expect(t.steps.map((x) => x.s)).toEqual([
+      "find",
+      "dedupe",
+      "key",
+      "lock",
+      "load",
+      "ai",
+      "send",
+    ]);
+  });
+
+  it("a proposal and its press are linked", async () => {
+    const s = setup({
+      answers: [moveBlock, reply("Mình sẽ xóa chạy bộ.", [op("habit.delete", { ref: "H2" })])],
+    });
+    await s.send("dời giờ học");
+    let b = s.lastButtons();
+    await s.press(b.apply, b.messageId);
+    const [msg, press] = s.state.traces;
+    expect(msg).toMatchObject({ outcome: "proposal", opsCount: 1, opKinds: ["block.update"] });
+    expect(msg!.proposalId).toBe(s.state.proposals[0]!.id);
+    expect(press).toMatchObject({
+      kind: "press",
+      outcome: "applied",
+      parentId: msg!.id,
+      proposalId: msg!.proposalId,
+      opKinds: ["block.update"],
+    });
+
+    await s.send("bỏ chạy bộ");
+    b = s.lastButtons();
+    await s.press(b.cancel, b.messageId);
+    expect(s.state.traces.at(-1)).toMatchObject({ kind: "press", outcome: "cancelled" });
+  });
+
+  it("records every guard with its outcome", async () => {
+    const s = setup({
+      answers: [
+        { ok: false, error: "rate_limited", model: "fake" },
+        reply("Mình sẽ thêm 2 thói quen.", [
+          op("habit.add", { title: "A" }),
+          op("habit.add", { title: "B" }),
+        ]),
+      ],
+    });
+    await s.send("a");
+    await s.send("thêm 2 thói quen");
+    await s.send("x".repeat(1001));
+    await handleChatText(s.deps, { chatId: "111", updateId: "1", text: "lặp" });
+    await s.send("ai đó", "999");
+    await handleChatCommand(s.deps, "111", "lich");
+    expect(outcomes(s)).toEqual([
+      ["message", "ai_error", "rate_limited"],
+      ["message", "invalid", "max_habits"],
+      ["message", "too_long", null],
+      ["message", "duplicate", null],
+      ["message", "not_linked", null],
+      ["command", "command", null],
+    ]);
+    expect(s.state.traces[4]!.userId).toBeNull();
+  });
+
+  it("stale and failed saves", async () => {
+    const s = setup({
+      answers: [
+        reply("Mình sẽ xóa thói quen chạy bộ.", [op("habit.delete", { ref: "H2" })]),
+        moveBlock,
+      ],
+    });
+    await s.send("bỏ chạy bộ");
+    let b = s.lastButtons();
+    s.state.setup.habits[1] = {
+      ...s.state.setup.habits[1]!,
+      id: "cccccccc-0000-4000-8000-000000000003",
+    };
+    await s.press(b.apply, b.messageId);
+    await s.send("dời giờ học");
+    b = s.lastButtons();
+    s.state.failSave = true;
+    await s.press(b.apply, b.messageId);
+    expect(outcomes(s).filter(([k]) => k === "press")).toEqual([
+      ["press", "stale", null],
+      ["press", "failed", "save_failed"],
+    ]);
+  });
+
+  it("no key and busy", async () => {
+    const s = setup({ key: "no_key" });
+    await s.send("hello");
+    const t = setup({ key: "unreadable" });
+    await t.send("hello");
+    const u = setup({ answers: [reply("ok")] });
+    await handleChatText(u.deps, { chatId: "111", updateId: "1", text: "câu 1" });
+    await handleChatText(u.deps, { chatId: "111", updateId: "2", text: "câu 2" });
+    expect(outcomes(s)).toEqual([["message", "no_key", null]]);
+    expect(outcomes(t)).toEqual([["message", "no_key", "key_unreadable"]]);
+    expect(outcomes(u)).toEqual([["message", "busy", null]]);
+  });
+
+  it("never holds any text: not the message, the reply or a name", async () => {
+    const s = setup({
+      answers: [
+        reply("bí mật trả lời", [op("habit.add", { title: "Thói quen bí mật" })]),
+        { ok: false, error: "unknown", model: "fake", detail: "bí mật chi tiết" },
+      ],
+    });
+    await s.send("bí mật câu hỏi");
+    const b = s.lastButtons();
+    await s.press(b.apply, b.messageId);
+    await s.send("bí mật lần hai");
+    const all = JSON.stringify(s.state.traces) + JSON.stringify(s.logs);
+    expect(s.state.traces).toHaveLength(3);
+    expect(all).not.toContain("bí mật");
+    expect(all).not.toContain("Đọc sách");
+    expect(all).not.toContain("example.test");
+  });
+
+  it("logs only the code part of a provider error", () => {
+    expect(errorHead("HTTP 429 rate_limit_exceeded: Bạn gửi «việc riêng» quá nhanh")).toBe(
+      "HTTP 429 rate_limit_exceeded",
+    );
+    expect(errorHead("APIConnectionError: fetch failed")).toBe("APIConnectionError");
+    expect(errorHead("HTTP 400: bad")).toBe("HTTP 400");
+    expect(errorHead("Error bí mật")).toBeNull();
+    expect(errorHead("bí mật chi tiết")).toBeNull();
+    expect(errorHead(undefined)).toBeNull();
+  });
+
+  it("a trace that cannot be saved does not break the reply", async () => {
+    const s = setup({ answers: [reply("Hôm nay bạn có 3 việc.")] });
+    s.state.failTrace = true;
+    await s.send("hôm nay tôi làm gì?");
+    expect(s.sent.at(-1)?.message.html).toBe("Hôm nay bạn có 3 việc.");
+    expect(s.logs.some((l) => l.event === "chat_trace_save_failed")).toBe(true);
   });
 });

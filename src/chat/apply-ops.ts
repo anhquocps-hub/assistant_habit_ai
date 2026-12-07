@@ -32,6 +32,7 @@ import {
   type TaskInput,
 } from "@/lib/setup-schemas";
 import type { Weekday } from "@/lib/time";
+import { hasControl } from "./sanitize";
 
 /** The part of SetupData the chat reads and changes. */
 export type ChatSetup = Pick<SetupData, "timeZone" | "profile" | "goals" | "blocks" | "habits">;
@@ -161,6 +162,10 @@ function run(setup: ChatSetup, ops: ChatOp[]): ApplyResult {
   };
 
   for (const op of ops) {
+    // Names are one line (giaidoan-chat-ai-2 §5): refused, not silently fixed, so traces show it.
+    for (const text of [op.title, op.level]) {
+      if (text != null && hasControl(text)) throw new ApplyError("bad_text", op.op);
+    }
     switch (op.op) {
       case "profile.set": {
         if (!profile) throw new ApplyError("no_profile");

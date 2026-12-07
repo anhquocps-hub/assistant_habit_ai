@@ -107,6 +107,7 @@ export const applyErrorCopy = {
   bad_time: () => "Giờ không hợp lệ. Bạn ghi giờ dạng 21:00 nhé.",
   bad_date: () => "Ngày không hợp lệ. Bạn ghi dạng 01/03/2027 nhé.",
   bad_number: () => "Số phút hoặc ngày trong tuần không hợp lệ.",
+  bad_text: () => "Tên mới phải nằm trên một dòng. Bạn thử nói lại tên ngắn gọn hơn nhé.",
   no_profile: () =>
     "Bạn chưa lưu hồ sơ trên web nên mình chưa đổi được giờ. Hãy làm bước 1 trên web trước nhé.",
   max_active: () =>

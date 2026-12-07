@@ -43,6 +43,13 @@
       "when": 1796568766965,
       "tag": "0005_chat_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796630548893,
+      "tag": "0006_chat_traces",
+      "breakpoints": true
     }
   ]
 }

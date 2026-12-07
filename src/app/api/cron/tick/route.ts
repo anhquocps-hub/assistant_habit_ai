@@ -5,7 +5,7 @@
 import { Api } from "grammy";
 import { runTick } from "@/bot/tick";
 import { createTelegramChannel } from "@/channels/telegram";
-import { deleteOldChatMessages } from "@/db/chat-repo";
+import { deleteOldChatMessages, deleteOldChatTraces, TRACE_KEEP_DAYS } from "@/db/chat-repo";
 import { getDb } from "@/db/client";
 import { createPlanRepo } from "@/db/plan-repo";
 import { hasBearerSecret } from "@/lib/auth";
@@ -24,6 +24,7 @@ export async function POST(req: Request): Promise<Response> {
   const result = await runTick(createPlanRepo(getDb()), createTelegramChannel(new Api(token)), now);
   try {
     await deleteOldChatMessages(getDb(), new Date(now.getTime() - CHAT_HISTORY_KEEP_MS));
+    await deleteOldChatTraces(getDb(), new Date(now.getTime() - TRACE_KEEP_DAYS * DAY_MS));
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -36,4 +37,5 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 /** Chat history is kept 7 days (giaidoan-chat-ai §8, decision 3). */
-const CHAT_HISTORY_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CHAT_HISTORY_KEEP_MS = 7 * DAY_MS;

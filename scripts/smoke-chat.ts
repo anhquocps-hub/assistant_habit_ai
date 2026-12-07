@@ -17,7 +17,7 @@ import { chatCopy } from "../src/copy/chat";
 import { deleteAllUserData } from "../src/db/accounts";
 import { createChatRepo, deleteOldChatMessages } from "../src/db/chat-repo";
 import { getDb } from "../src/db/client";
-import { chatMessages, chatProposals, users } from "../src/db/schema";
+import { chatMessages, chatProposals, chatTraces, users } from "../src/db/schema";
 import {
   loadSetup,
   saveBlocks,
@@ -252,6 +252,19 @@ async function main() {
       "lưu lỗi giữa chừng: thói quen không đổi",
     );
 
+    // Traces (giaidoan-chat-ai-2 §6): written for every message and press, linked, no text.
+    const traces = await db.select().from(chatTraces).where(eq(chatTraces.userId, userId));
+    const outcomes = traces.map((t) => `${t.kind}:${t.outcome}`);
+    check(outcomes.includes("message:proposal"), "trace: tin nhắn tạo đề xuất");
+    check(outcomes.includes("press:applied"), "trace: bấm Áp dụng");
+    check(outcomes.includes("press:stale"), "trace: dữ liệu cũ");
+    const firstPress = traces.find((t) => t.outcome === "applied")!;
+    check(
+      traces.some((t) => t.id === firstPress.parentId && t.kind === "message"),
+      "trace: lần bấm nối về tin nhắn",
+    );
+    check(!JSON.stringify(traces).includes("đổi nhiều thứ"), "trace: không chứa nội dung tin");
+
     const history = await repo.loadHistory(userId, new Date(0), 50);
     check(
       history.some((h) => h.role === "bot"),
@@ -277,7 +290,12 @@ async function main() {
   } finally {
     await deleteAllUserData(db, userId);
     const left = await db.select().from(chatProposals).where(eq(chatProposals.userId, userId));
-    console.log(left.length === 0 ? "Đã xóa người dùng thử." : "CHÚ Ý: còn dữ liệu thử");
+    const leftTraces = await db.select().from(chatTraces).where(eq(chatTraces.userId, userId));
+    console.log(
+      left.length === 0 && leftTraces.length === 0
+        ? "Đã xóa người dùng thử (kể cả trace)."
+        : "CHÚ Ý: còn dữ liệu thử",
+    );
   }
   console.log("\nSmoke chat: tất cả đạt.");
   process.exit(0);

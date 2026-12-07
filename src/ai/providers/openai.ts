@@ -139,7 +139,11 @@ async function generateWithJsonObject<T>(
 }
 
 function toUsage(usage: OpenAI.CompletionUsage | undefined) {
-  return { inputTokens: usage?.prompt_tokens ?? 0, outputTokens: usage?.completion_tokens ?? 0 };
+  return {
+    inputTokens: usage?.prompt_tokens ?? 0,
+    outputTokens: usage?.completion_tokens ?? 0,
+    cacheReadTokens: usage?.prompt_tokens_details?.cached_tokens ?? 0,
+  };
 }
 
 /** "HTTP 400 model_not_found: The model ... does not exist" — truncated, key-free. */

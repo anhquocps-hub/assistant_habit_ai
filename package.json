@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "bot:dev": "tsx scripts/bot-dev.ts",
     "eval:roadmap": "tsx scripts/eval-roadmap.ts",
+    "chat:report": "tsx scripts/chat-report.ts",
     "eval:chat": "tsx scripts/eval-chat.ts"
   },
   "engines": {

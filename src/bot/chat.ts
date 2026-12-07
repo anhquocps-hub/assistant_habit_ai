@@ -3,14 +3,16 @@
  * with "Áp dụng" / "Hủy". Nothing is saved until the user presses "Áp dụng", and then the ops are
  * applied again to fresh data with the same checks as the web.
  *
- * Logs carry ids, outcomes and timings only, never message text or keys (docs/03 §9).
+ * Every message, command and press writes one trace (giaidoan-chat-ai-2 §6): codes, numbers and
+ * timings only. Logs carry ids and outcomes, never message text or keys (docs/03 §9).
  */
-import { buildChatUserMessage } from "../../prompts/chat.v1";
+import { CHAT_PROMPT_VERSION, buildChatUserMessage } from "../../prompts/chat.v2";
 import type { UserProviders } from "@/ai/providers/from-user-key";
 import type { MessageChannel } from "@/channels/types";
 import { applyErrorText, applyOps, isEmpty, sameRefs } from "@/chat/apply-ops";
 import { askChat } from "@/chat/ask";
 import { renderChatContext } from "@/chat/context";
+import { Trace } from "@/chat/trace";
 import { chatAiErrorCopy, chatCopy as copy, renderPreviewHtml, withNote, esc } from "@/copy/chat";
 import { encodeProposalCallback, type ProposalCallback } from "@/lib/callback-data";
 import { toDateKey, toMinuteOfDay } from "@/lib/time";
@@ -46,6 +48,41 @@ async function say(deps: ChatDeps, chatId: string, html: string) {
   await deps.channel.send(chatId, { html });
 }
 
+/**
+ * Writes the trace after the user got the answer. Never throws: a trace must not break a reply.
+ * One JSON log line carries the same id, to find the DB row from a Vercel log and back.
+ */
+async function flushTrace(deps: ChatDeps, trace: Trace): Promise<void> {
+  const r = trace.record();
+  const log = logOf(deps);
+  log({
+    event: "chat_trace",
+    id: r.id,
+    kind: r.kind,
+    outcome: r.outcome,
+    code: r.errorCode,
+    ms: r.totalMs,
+  });
+  try {
+    await deps.repo.saveTrace(r);
+  } catch (error) {
+    log({
+      event: "chat_trace_save_failed",
+      id: r.id,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
+/**
+ * Only the code part of a provider error ("HTTP 429 rate_limit_exceeded", "APIConnectionError").
+ * The message after it comes from the gateway and could echo what was sent, so it is dropped.
+ */
+export function errorHead(detail: string | undefined): string | null {
+  const m = /^((?:HTTP \d{3}|[A-Za-z]*Error)(?: [A-Za-z0-9_.-]{1,60})?)(?::|$)/.exec(detail ?? "");
+  return m ? m[1]! : null;
+}
+
 export interface IncomingText {
   chatId: string;
   updateId: string;
@@ -53,39 +90,79 @@ export interface IncomingText {
 }
 
 export async function handleChatText(deps: ChatDeps, msg: IncomingText): Promise<void> {
+  const trace = new Trace("message").set({ promptVersion: CHAT_PROMPT_VERSION });
+  try {
+    await receive(deps, msg, trace);
+  } catch (error) {
+    trace.end("failed", "exception");
+    throw error;
+  } finally {
+    // An empty message is not worth a trace; the deferred part writes its own.
+    if (!trace.deferred && trace.ended) await flushTrace(deps, trace);
+  }
+}
+
+async function receive(deps: ChatDeps, msg: IncomingText, trace: Trace): Promise<void> {
   const { repo } = deps;
-  const user = await repo.findUserByChat(msg.chatId);
-  if (!user) return say(deps, msg.chatId, esc(copy.notLinked));
+  const user = await trace.step("find", () => repo.findUserByChat(msg.chatId));
+  if (!user) {
+    trace.end("not_linked");
+    return say(deps, msg.chatId, esc(copy.notLinked));
+  }
+  trace.set({ userId: user.userId });
 
   const text = msg.text.trim();
   if (!text) return;
-  if (text.length > MAX_MESSAGE_LENGTH) return say(deps, msg.chatId, esc(copy.tooLong));
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    trace.end("too_long");
+    return say(deps, msg.chatId, esc(copy.tooLong));
+  }
 
   // Telegram resends an update it thinks we missed: handle each one once.
-  if (!(await repo.recordIncoming(user.userId, msg.updateId, text))) return;
+  const fresh = await trace.step("dedupe", () =>
+    repo.recordIncoming(user.userId, msg.updateId, text),
+  );
+  if (!fresh) {
+    trace.end("duplicate");
+    return;
+  }
 
-  const providers = await deps.getProviders(user.userId);
-  if (providers === "no_key") return say(deps, msg.chatId, esc(copy.noKey(deps.webUrl)));
-  if (providers === "unreadable") return say(deps, msg.chatId, esc(copy.keyUnreadable));
+  const providers = await trace.step("key", () => deps.getProviders(user.userId));
+  if (providers === "no_key") {
+    trace.end("no_key");
+    return say(deps, msg.chatId, esc(copy.noKey(deps.webUrl)));
+  }
+  if (providers === "unreadable") {
+    trace.end("no_key", "key_unreadable");
+    return say(deps, msg.chatId, esc(copy.keyUnreadable));
+  }
+  trace.set({ provider: providers.kind ?? null });
 
   const now = nowOf(deps);
-  if (!(await repo.tryLock(user.userId, now, new Date(now.getTime() + LOCK_MS)))) {
+  const locked = await trace.step("lock", () =>
+    repo.tryLock(user.userId, now, new Date(now.getTime() + LOCK_MS)),
+  );
+  if (!locked) {
+    trace.end("busy");
     return say(deps, msg.chatId, esc(copy.busy));
   }
 
   await deps.typing?.(msg.chatId).catch(() => {});
+  trace.deferred = true;
   deps.defer(async () => {
     try {
-      await runChat(deps, user, msg.chatId, text, providers);
+      await runChat(deps, user, msg.chatId, text, providers, trace);
     } catch (error) {
+      trace.end("failed", "exception");
       logOf(deps)({
         event: "chat_failed",
-        userId: user.userId,
+        trace: trace.id,
         error: error instanceof Error ? error.name : "unknown",
       });
       await say(deps, msg.chatId, esc(copy.error)).catch(() => {});
     } finally {
       await repo.unlock(user.userId).catch(() => {});
+      await flushTrace(deps, trace);
     }
   });
 }
@@ -96,17 +173,23 @@ async function runChat(
   chatId: string,
   text: string,
   providers: UserProviders,
+  trace: Trace,
 ): Promise<void> {
   const { repo } = deps;
   const now = nowOf(deps);
   const dateKey = toDateKey(now, user.timeZone);
-  const [setup, today, history] = await Promise.all([
-    repo.loadSetup(user.userId),
-    repo.loadToday(user.userId, dateKey),
-    repo.loadHistory(user.userId, new Date(now.getTime() - HISTORY_WINDOW_MS), HISTORY_LIMIT + 1),
-  ]);
+  const [setup, today, history] = await trace.step("load", () =>
+    Promise.all([
+      repo.loadSetup(user.userId),
+      repo.loadToday(user.userId, dateKey),
+      repo.loadHistory(user.userId, new Date(now.getTime() - HISTORY_WINDOW_MS), HISTORY_LIMIT + 1),
+    ]),
+  );
   // The newest history row is the message being answered.
-  const earlier = history.at(-1)?.role === "user" ? history.slice(0, -1) : history;
+  const earlier = (history.at(-1)?.role === "user" ? history.slice(0, -1) : history).slice(
+    -HISTORY_LIMIT,
+  );
+  trace.set({ historyLen: earlier.length });
 
   const prompt = buildChatUserMessage({
     context: renderChatContext({
@@ -115,85 +198,92 @@ async function runChat(
       minuteOfDay: toMinuteOfDay(now, user.timeZone),
       today,
     }),
-    history: earlier.slice(-HISTORY_LIMIT),
+    history: earlier,
     message: text,
   });
 
-  const started = Date.now();
-  const result = await askChat(providers, prompt, deps.aiTimeoutMs);
-  const log = logOf(deps);
-  const logResult = (outcome: string, extra: Record<string, unknown> = {}) =>
-    log({
-      event: "chat_answered",
-      userId: user.userId,
-      outcome,
-      ms: Date.now() - started,
-      ...extra,
-    });
+  const result = await trace.step(
+    "ai",
+    () => askChat(providers, prompt, deps.aiTimeoutMs),
+    (r) => ({ ok: r.ok, code: r.ok ? null : r.error }),
+  );
+  trace.set({ model: result.model, aiAttempts: result.attempts }).setUsage(result.usage);
 
   if (!result.ok) {
-    logResult("ai_error", { error: result.error, detail: result.detail ?? null });
+    trace.end("ai_error", result.error);
+    logOf(deps)({ event: "chat_ai_error", trace: trace.id, detail: errorHead(result.detail) });
     return say(deps, chatId, esc(chatAiErrorCopy[result.error]));
   }
 
   const { reply, ops } = result.data;
+  trace.setOps(ops);
   const replyText = reply.trim() || "Mình chưa hiểu ý bạn, bạn nói rõ hơn nhé.";
   if (ops.length === 0) {
-    logResult("reply");
-    await say(deps, chatId, esc(replyText));
+    trace.end("reply");
+    await trace.step("send", () => say(deps, chatId, esc(replyText)));
     await repo.saveBotMessage(user.userId, replyText);
     return;
   }
 
-  const applied = applyOps(setup, ops);
+  const applied = await trace.step(
+    "apply",
+    async () => applyOps(setup, ops),
+    (r) => ({ ok: r.ok, code: r.ok ? null : r.error }),
+  );
   if (!applied.ok) {
-    logResult("ops_rejected", { error: applied.error, ops: ops.length });
+    trace.end("invalid", applied.error);
     const why = applyErrorText(applied.error, applied.detail);
-    await say(deps, chatId, esc(why));
+    await trace.step("send", () => say(deps, chatId, esc(why)));
     await repo.saveBotMessage(user.userId, why);
     return;
   }
   if (isEmpty(applied.changes)) {
-    logResult("ops_noop", { ops: ops.length });
+    trace.end("noop");
     const same = "Dữ liệu đã đúng như vậy rồi, không cần đổi gì.";
-    await say(deps, chatId, esc(same));
+    await trace.step("send", () => say(deps, chatId, esc(same)));
     await repo.saveBotMessage(user.userId, same);
     return;
   }
 
   // One open proposal at a time: older ones lose their buttons.
-  for (const old of await repo.closeOpenProposals(user.userId)) {
-    if (old.messageId) {
-      await deps.channel
-        .edit(chatId, old.messageId, { html: withNote(old.summary, copy.replacedNote) })
-        .catch(() => {});
-    }
-  }
-
   const summary = renderPreviewHtml(replyText, applied.lines);
-  const id = await repo.createProposal({
-    userId: user.userId,
-    ops,
-    refs: applied.refs,
-    summary,
-    expiresAt: new Date(nowOf(deps).getTime() + PROPOSAL_TTL_MS),
-  });
-  try {
-    const sent = await deps.channel.send(chatId, {
-      html: summary,
-      buttons: [
-        [
-          { label: copy.apply, data: encodeProposalCallback(id, true) },
-          { label: copy.cancel, data: encodeProposalCallback(id, false) },
-        ],
-      ],
+  const id = await trace.step("propose", async () => {
+    for (const old of await repo.closeOpenProposals(user.userId)) {
+      if (old.messageId) {
+        await deps.channel
+          .edit(chatId, old.messageId, { html: withNote(old.summary, copy.replacedNote) })
+          .catch(() => {});
+      }
+    }
+    return repo.createProposal({
+      userId: user.userId,
+      ops,
+      refs: applied.refs,
+      summary,
+      expiresAt: new Date(nowOf(deps).getTime() + PROPOSAL_TTL_MS),
+      traceId: trace.id,
     });
+  });
+  trace.set({ proposalId: id });
+  try {
+    const sent = await trace.step("send", () =>
+      deps.channel.send(chatId, {
+        html: summary,
+        buttons: [
+          [
+            { label: copy.apply, data: encodeProposalCallback(id, true) },
+            { label: copy.cancel, data: encodeProposalCallback(id, false) },
+          ],
+        ],
+      }),
+    );
     await repo.setProposalMessage(id, sent.messageId);
   } catch (error) {
     await repo.setProposalStatus(id, "failed");
+    trace.end("failed", "send_failed");
     throw error;
   }
-  logResult("proposal", { ops: ops.length, changes: applied.lines.length });
+  trace.end("proposal");
   await repo.saveBotMessage(
     user.userId,
     `${replyText}\n${applied.lines.map((l) => `- ${l}`).join("\n")}\n${copy.proposedNote}`,
@@ -211,64 +301,94 @@ export async function handleProposalPress(
   press: ProposalPress,
   cb: ProposalCallback,
 ): Promise<string> {
+  const trace = new Trace("press");
+  try {
+    return await pressed(deps, press, cb, trace);
+  } catch (error) {
+    trace.end("failed", "exception");
+    throw error;
+  } finally {
+    // Presses on a gone or already-handled proposal are not worth a trace.
+    if (trace.ended) await flushTrace(deps, trace);
+  }
+}
+
+async function pressed(
+  deps: ChatDeps,
+  press: ProposalPress,
+  cb: ProposalCallback,
+  trace: Trace,
+): Promise<string> {
   const { repo } = deps;
   const p = await repo.findProposal(press.chatId, cb.proposalId);
   if (!p || p.messageId !== press.messageId) return copy.toastDone;
   if (p.status !== "pending") return copy.toastDone;
+  trace
+    .set({ userId: p.userId, parentId: p.traceId, proposalId: p.id, promptVersion: null })
+    .setOps(p.ops);
 
   const finish = (note: string) =>
-    deps.channel.edit(press.chatId, press.messageId, { html: withNote(p.summary, note) });
+    trace.step("edit", () =>
+      deps.channel.edit(press.chatId, press.messageId, { html: withNote(p.summary, note) }),
+    );
 
   if (p.expiresAt.getTime() < nowOf(deps).getTime()) {
-    if (await repo.finishProposal(p.id, "expired")) await finish(copy.expiredNote);
+    if (await repo.finishProposal(p.id, "expired")) {
+      trace.end("expired");
+      await finish(copy.expiredNote);
+    }
     return copy.toastExpired;
   }
 
   if (!cb.apply) {
     if (!(await repo.finishProposal(p.id, "cancelled"))) return copy.toastDone;
+    trace.end("cancelled");
     await finish(copy.cancelledNote);
     return copy.toastCancelled;
   }
 
   // Claim first so two quick presses never apply twice.
   if (!(await repo.finishProposal(p.id, "applied"))) return copy.toastDone;
-  return applyClaimed(deps, press, p, finish);
+  return applyClaimed(deps, p, finish, trace);
 }
 
 async function applyClaimed(
   deps: ChatDeps,
-  press: ProposalPress,
   p: StoredProposal,
   finish: (note: string) => Promise<void>,
+  trace: Trace,
 ): Promise<string> {
   const { repo } = deps;
   // The ops are applied again to data read inside the save transaction: if anything they touch
   // changed since the preview, nothing is written.
   let saved: "saved" | "stale";
   try {
-    saved = await repo.saveIfFresh(p.userId, (fresh) => {
-      const again = applyOps(fresh, p.ops);
-      return again.ok && sameRefs(p.refs, again.refs) ? again.changes : null;
-    });
+    saved = await trace.step("save", () =>
+      repo.saveIfFresh(p.userId, (fresh) => {
+        const again = applyOps(fresh, p.ops);
+        return again.ok && sameRefs(p.refs, again.refs) ? again.changes : null;
+      }),
+    );
   } catch (error) {
-    await repo.setProposalStatus(p.id, "failed");
     logOf(deps)({
-      event: "proposal_save_failed",
-      userId: p.userId,
+      event: "chat_save_failed",
+      trace: trace.id,
       error: error instanceof Error ? error.name : "unknown",
     });
+    await repo.setProposalStatus(p.id, "failed");
+    trace.end("failed", "save_failed");
     await finish(copy.failedNote);
     return copy.toastFailed;
   }
   if (saved === "stale") {
     await repo.setProposalStatus(p.id, "failed");
+    trace.end("stale");
     await finish(copy.staleNote);
-    logOf(deps)({ event: "proposal_stale", userId: p.userId });
     return copy.toastStale;
   }
+  trace.end("applied");
   await finish(copy.appliedNote);
   await repo.saveBotMessage(p.userId, "(Bạn đã bấm Áp dụng, thay đổi đã được lưu.)");
-  logOf(deps)({ event: "proposal_applied", userId: p.userId, ops: p.ops.length });
   return copy.toastApplied;
 }
 
@@ -281,9 +401,31 @@ export async function handleChatCommand(
   chatId: string,
   command: ChatCommand,
 ): Promise<void> {
+  const trace = new Trace("command");
+  try {
+    await trace.step(command, () => runCommand(deps, chatId, command, trace));
+    trace.end("command");
+  } catch (error) {
+    trace.end("failed", "exception");
+    throw error;
+  } finally {
+    await flushTrace(deps, trace);
+  }
+}
+
+async function runCommand(
+  deps: ChatDeps,
+  chatId: string,
+  command: ChatCommand,
+  trace: Trace,
+): Promise<void> {
   if (command === "web") return say(deps, chatId, esc(copy.web(deps.webUrl)));
   const user = await deps.repo.findUserByChat(chatId);
-  if (!user) return say(deps, chatId, esc(copy.notLinked));
+  if (!user) {
+    trace.end("not_linked");
+    return say(deps, chatId, esc(copy.notLinked));
+  }
+  trace.set({ userId: user.userId });
 
   switch (command) {
     case "homnay": {

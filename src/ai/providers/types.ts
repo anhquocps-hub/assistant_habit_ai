@@ -17,6 +17,10 @@ export type LlmErrorKind =
 export interface LlmUsage {
   inputTokens: number;
   outputTokens: number;
+  /** Input tokens served from the provider's prompt cache (part of, or on top of, inputTokens). */
+  cacheReadTokens?: number;
+  /** Input tokens written to the prompt cache (Claude only). */
+  cacheWriteTokens?: number;
 }
 
 export type GenerateResult<T> =

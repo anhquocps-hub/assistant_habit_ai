@@ -422,3 +422,12 @@ Eval **không** chạy trong CI mỗi lần commit, vì tốn tiền và kết q
 - **A1:** thêm câu báo quyền riêng tư ở bước nhập key (và sửa câu gợi ý cũ "ở bản sau"), trong tin `/start` và trong câu báo "chưa có key". Câu cảnh báo về cổng trung gian đã có từ trước.
 - 228 test, lint, typecheck, format, build đều xanh.
 - **Còn lại trước khi push:** chủ dự án đọc lại các câu báo, chạy `npx tsx scripts/smoke-chat.ts`.
+
+### 2026-12-07: đợt 2 code xong (chưa chạy migration, chưa chạy eval thật)
+- **A2:** `src/chat/sanitize.ts` có `clean`, `quote`, `hasControl`, `neutralizeHeadings`. Mọi tên trong phần dữ liệu đều nằm trên một dòng, trong «…». Tin nhắn và lịch sử không còn dòng nào bắt đầu bằng `#`. Prompt `chat.v2` thêm mục "Dữ liệu và yêu cầu". applyOps từ chối tên có xuống dòng (`bad_text`). Thêm dòng rủi ro vào `05-lo-trinh.md` §9b. Chủ dự án đã bỏ ` `/` ` khỏi danh sách ký tự cần làm sạch.
+- **B1:** bảng `chat_traces` (migration `drizzle/0006_chat_traces.sql`, kèm cột `chat_proposals.trace_id`). `src/chat/trace.ts` lo phần đo từng bước; `safeCode` biến mọi mã lạ thành `other`. Mọi nhánh của `chat.ts` đều ghi trace, kể cả lệnh nhanh. Lần bấm nút nối về tin nhắn bằng `parent_id`. Lớp AI trả thêm token cache và số lần thử; provider có `kind` (anthropic / openai / openai-gateway, không có địa chỉ). Cron xóa trace cũ hơn 90 ngày. Có thêm `npm run chat:report -- --days 7`.
+- **Phát hiện khi viết test:** log `chat_ai_error` trước đây in nguyên `detail`, trong đó có thông báo lỗi do cổng gửi về (tối đa 300 ký tự), và cổng có thể nhắc lại nội dung đã gửi. Giờ chỉ in phần mã (`errorHead`: "HTTP 429 rate_limit_exceeded").
+- **E:** khuôn ca mới (`src/chat/eval/cases.ts`), 5 bộ dữ liệu mẫu (`fixtures.ts`), bộ chấm bằng code (`grade.ts`: loại, mã, giá trị trường, thao tác cấm, regex câu trả lời; mọi câu trả lời không được lộ mã hay «»). 51 ca, 11 nhóm. Test `cases.test.ts` chạy trong CI, không gọi AI: mọi ca đọc được, và "đáp án lý tưởng" của mỗi ca qua được applyOps lẫn bộ chấm (nhờ vậy đã bắt được 2 ca viết sai). Script có `--prompt v1|v2`, `--repeat` (mặc định 3), `--concurrency`, thử lại lỗi cổng rồi tính riêng, so với mốc `tests/fixtures/chat/baseline.json`, `--update-baseline`, `--min-pass` (mặc định 0,9).
+- Lưu ý khi so v1 với v2: cả hai cùng dùng phần dữ liệu mới (có «…»), nên v1 trong eval không giống hệt v1 đang chạy thật. Thứ được so là phần luật trong prompt.
+- 309 test, lint, typecheck, format, build đều xanh.
+- **Còn lại:** chủ dự án chạy migration 0006 → chạy smoke → chạy eval v1 (làm mốc) rồi v2 → push.

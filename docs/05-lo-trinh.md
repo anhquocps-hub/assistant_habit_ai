@@ -153,9 +153,67 @@ Các hạng mục dưới đây đã được thiết kế nhưng **chưa làm t
 | Hệ số ước tính thời gian riêng cho từng người (ví dụ làm lâu hơn 1,4 lần) | Khi đã có đủ dữ liệu thực tế |
 | Nhập lộ trình từ Excel, Notion (AI đọc và chuyển cấu trúc, người dùng xem trước) | Khi nhiều người đã có kế hoạch sẵn |
 | Kênh Zalo | Khi chốt được mô hình OA và chấp nhận hạn chế gửi tin chủ động |
-| Kết nối ngoài (Google Calendar, Strava, GitHub) | Khi người dùng đòi tự xác nhận việc |
+| **Kết nối lịch (Google Calendar, Outlook, Apple)** để bot tự xếp việc quanh lịch thật | Hướng đi đã chốt, xem **mục 9b** |
+| Kết nối Strava, GitHub để tự xác nhận việc | Khi người dùng đòi tự xác nhận việc |
 | Hàng đợi và worker riêng | Khi số tin gửi mỗi phút lớn |
 | Hơn 3 mục tiêu đang chạy | Chỉ khi có dữ liệu cho thấy cần thiết |
+
+## 9b. Kết nối lịch: từ "bot nhắc việc" thành "trợ lý xếp lịch"
+
+> Chủ dự án chốt hướng đi ngày 2026-12-07. Chưa xếp thời gian cụ thể: làm sau khi có phản hồi của giai đoạn 5. Trước khi làm mỗi bước sẽ có file kế hoạch riêng (`giaidoan-lich-*.md`) để duyệt.
+
+### Mục tiêu
+
+Hiện tại người dùng phải tự nhập lịch tuần (giờ học, giờ làm) trên web, và 3 việc mỗi ngày chỉ nằm trong tin nhắn Telegram. Khi kết nối lịch:
+- Bot **đọc lịch thật** của người dùng, nên không cần nhập lịch tuần bằng tay và không bao giờ xếp việc đè lên cuộc họp mới thêm.
+- 3 việc mỗi ngày **hiện luôn trong lịch** của người dùng, ngay cạnh các sự kiện khác.
+- Lịch thay đổi giữa ngày thì bot **chủ động đề xuất dời việc**, người dùng chỉ cần bấm đồng ý.
+
+### Nền đã có sẵn (giúp việc này nhẹ hơn)
+
+| Phần | Vì sao giúp được |
+|---|---|
+| Bộ xếp việc (`planner`) nhận danh sách giờ bận | Sự kiện trong lịch chỉ cần đổi thành giờ bận là bộ xếp việc dùng được ngay, không phải viết lại |
+| Lớp kênh chung (`channels/`) | Dùng lại cách làm này cho lớp lịch chung: Google, Outlook, Apple chỉ là các "bộ chuyển" khác nhau |
+| Mã hóa bí mật (`lib/crypto.ts`) | Dùng để lưu mã truy cập lịch (OAuth token) giống cách lưu API key |
+| Đề xuất + nút Áp dụng (chat AI) | Dùng lại nguyên cơ chế này khi bot đề xuất dời việc |
+
+### Các bước
+
+| Bước | Kết quả người dùng thấy | Phần việc chính | Rủi ro |
+|---|---|---|---|
+| **L1. Đọc giờ bận** | Bấm "Kết nối Google Calendar" trên web. Từ hôm sau, tin sáng tự né mọi sự kiện trong lịch | Đăng nhập Google (OAuth), quyền **chỉ xem giờ bận**. Mỗi sáng lấy giờ bận của ngày, gộp với lịch tuần nhập tay rồi đưa cho bộ xếp việc. Chỉ lưu khoảng giờ bận, **không lưu tên hay nội dung sự kiện** | Thấp |
+| **L2. Ghi 3 việc vào lịch** | 3 việc mỗi ngày hiện trong một lịch riêng tên "Trợ lý 3 việc" (bật tắt được, xóa được cả lịch) | Thêm quyền ghi, xin **phạm vi hẹp nhất**: chỉ sửa lịch do app tạo, không đụng lịch khác. Tin sáng gửi đi thì tạo sự kiện. Bấm Xong thì đánh dấu ✓ trong tên. Hoãn hoặc Bỏ thì xóa sự kiện | Trung bình |
+| **L3. Xếp lại khi lịch đổi** | Có cuộc họp mới chen vào giờ của việc 2, bot nhắn: "Việc 2 bị trùng họp 14:00, mình dời sang 16:00 nhé?" kèm nút Áp dụng | Theo dõi thay đổi lịch (Google gửi thông báo khi lịch đổi, hoặc kiểm tra định kỳ trong cron). Chạy lại bộ xếp việc cho **phần còn lại** của ngày. Gửi đề xuất bằng cơ chế nút Áp dụng có sẵn | Trung bình |
+| **L4. Xếp lịch qua chat** | "Chiều nay tôi bận đột xuất, dời việc 2 sang tối", "Tuần này còn trống lúc nào để học 2 tiếng?" | Thêm thao tác đổi kế hoạch hôm nay (hiện chat chưa làm). Thêm **tool để đọc lịch**: AI tự tra giờ rảnh nhiều ngày rồi mới trả lời. Như đã bàn, tool để đọc thì an toàn, còn sửa vẫn qua nút Áp dụng | Trung bình |
+| **L5. Lịch khác** | Kết nối Outlook / Microsoft 365, Apple iCloud, hoặc dán link lịch `.ics` (chỉ đọc) | Lớp chung `CalendarProvider`, mỗi dịch vụ một bộ chuyển: Microsoft Graph (Outlook), CalDAV (Apple), tải file `.ics` (dễ nhất, chỉ đọc) | Thấp đến trung bình |
+
+Thứ tự đề xuất: **L1 → L2 → L3 → L4**, còn L5 làm khi có người dùng thật cần. Riêng link `.ics` có thể làm sớm, ngay cạnh L1, vì nó chỉ đọc và không cần xin quyền.
+
+### Phải chuẩn bị trước (👤)
+
+- **Google xét duyệt ứng dụng:** quyền đọc và ghi lịch là quyền nhạy cảm. Ứng dụng chưa được duyệt chỉ cho tối đa 100 người thử dùng và hiện cảnh báo "ứng dụng chưa được xác minh". Để mở rộng phải gửi Google xét duyệt: trang chính sách quyền riêng tư, tên miền riêng, video quay cách app dùng quyền. Thời gian xét duyệt có thể mất vài tuần, nên nộp sớm ngay khi L1 chạy ổn.
+- **Tên miền riêng** thay cho `*.vercel.app` (cần cho bước xét duyệt).
+- **Trang chính sách quyền riêng tư** viết rõ: app đọc gì, lưu gì (chỉ giờ bận), xóa khi nào, cách ngắt kết nối.
+- Với Outlook: đăng ký ứng dụng trên Microsoft Entra (tương tự Google, có quy trình xác minh nhà phát hành).
+
+### Rủi ro riêng của phần lịch
+
+| Rủi ro | Cách xử lý |
+|---|---|
+| Lộ nội dung lịch (tên cuộc họp, người tham gia) | L1 chỉ xin và chỉ lưu **giờ bận**. L2 chỉ ghi vào lịch riêng của app. Ngắt kết nối là xóa token và mọi dữ liệu lịch đã lưu |
+| Ghi nhầm hoặc xóa nhầm sự kiện của người dùng | Chỉ ghi vào lịch do app tạo, có quyền hẹp. Mọi sự kiện app tạo đều có đánh dấu riêng để nhận ra |
+| Sự kiện lặp lại, cả ngày, khác múi giờ | Yêu cầu API trả từng lần xuất hiện cụ thể của ngày. Sự kiện cả ngày mặc định không tính là bận (cho chọn). Dùng chung quy ước múi giờ đang có. Có test |
+| Token hết hạn hoặc người dùng thu hồi quyền | Tự làm mới token. Không làm mới được thì quay về lịch tuần nhập tay và nhắn người dùng kết nối lại. Tin sáng không bao giờ bị dừng vì lỗi lịch |
+| Google xét duyệt lâu hoặc từ chối | Trong lúc chờ dùng chế độ thử (tối đa 100 người) và link `.ics` chỉ đọc |
+| Dời việc liên tục gây phiền | L3 chỉ đề xuất khi trùng thật và còn chỗ dời trong ngày. Có giới hạn số đề xuất mỗi ngày, cho phép tắt |
+
+### Hoàn thành khi
+
+- Người dùng kết nối lịch trong dưới 1 phút, tin sáng hôm sau không đè lên sự kiện nào.
+- 3 việc hiện trong lịch, tick hoặc hoãn trên Telegram thì lịch cập nhật theo.
+- Thêm cuộc họp trùng giờ việc thì trong vài phút bot đề xuất dời, bấm Áp dụng là lịch và tin nhắn đổi theo.
+- Ngắt kết nối thì mọi dữ liệu lịch bị xóa, app quay lại cách cũ mà không lỗi.
 
 ## 10. Rủi ro và cách xử lý
 

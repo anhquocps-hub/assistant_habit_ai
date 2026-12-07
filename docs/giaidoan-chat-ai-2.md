@@ -442,3 +442,8 @@ Eval **không** chạy trong CI mỗi lần commit, vì tốn tiền và kết q
 - Đã đọc các câu trả lời cần người đọc (hỏi lại, vượt giới hạn, ngoài lề, lời khuyên): đều tự nhiên, đúng ý, không lộ mã.
 - Token trung bình mỗi lượt: vào 2114, ra 95. Cổng có đọc cache khoảng 541 token mỗi lượt mà không cần sửa code.
 - **Mốc mới:** `tests/fixtures/chat/baseline.json` = chat.v2, 51/51 chắc (lấy từ lần chạy này, không chạy lại).
+
+### 2026-12-07: đã deploy
+- Đã push 4 commit; CI xanh, Vercel deploy thành công, `/api/health` báo mọi thứ ổn.
+- Chủ dự án đã kiểm tra `APP_URL` trên Vercel, nên `/web` và câu báo "chưa có key" gửi đúng link trang thiết lập.
+- **Việc tiếp theo:** sau khoảng 1 tuần, chủ dự án chạy `npm run chat:report -- --days 7` và gửi kết quả. Số liệu đó dùng để quyết định C2 (Hoàn tác) và D (prompt caching) ở mục 10.

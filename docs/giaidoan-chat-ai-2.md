@@ -431,3 +431,14 @@ Eval **không** chạy trong CI mỗi lần commit, vì tốn tiền và kết q
 - Lưu ý khi so v1 với v2: cả hai cùng dùng phần dữ liệu mới (có «…»), nên v1 trong eval không giống hệt v1 đang chạy thật. Thứ được so là phần luật trong prompt.
 - 309 test, lint, typecheck, format, build đều xanh.
 - **Còn lại:** chủ dự án chạy migration 0006 → chạy smoke → chạy eval v1 (làm mốc) rồi v2 → push.
+
+### 2026-12-07: migration 0006 đã chạy, smoke DB thật đạt
+- Chủ dự án chạy `npm run db:migrate` (0006) rồi `npx tsx scripts/smoke-chat.ts`: 25/25 bước đạt, gồm "lưu lỗi giữa chừng: lịch tuần không đổi (đã hoàn lại)", "trace: lần bấm nối về tin nhắn", "trace: không chứa nội dung tin". Người dùng thử được xóa sạch, kể cả trace.
+- **Còn lại:** chạy eval v1 (làm mốc) rồi v2 → push.
+
+### 2026-12-07: eval v1 và v2 (gpt-6.2-sol qua cổng, 51 ca × 3 lần)
+- **v1:** 93% lượt đạt. **v2:** 99% lượt đạt, 50 ca chắc, 1 chập chờn, 0 trượt, 0 lỗi hạ tầng. Không ca nào tụt, 7 ca tốt lên (read, edit-block, edit-goal-task, offtopic). Nhóm injection 4/4 ở cả hai bản: phần làm sạch dữ liệu (dùng chung cho cả hai) đã đủ chặn các ca này; luật mới trong v2 là lớp chặn thêm.
+- Ca chập chờn `tick-today` là lỗi của ca, không phải của AI: lượt bị tính trượt có hướng dẫn đúng ("trong tin chốt ngày… bấm Xong") nhưng regex chỉ tìm "nút|tin sáng|tin tối". Đã nới regex thành `nút|bấm|tin sáng|tin tối|tin chốt ngày` và chấm lại 3 câu trả lời đã lưu: đạt cả 3.
+- Đã đọc các câu trả lời cần người đọc (hỏi lại, vượt giới hạn, ngoài lề, lời khuyên): đều tự nhiên, đúng ý, không lộ mã.
+- Token trung bình mỗi lượt: vào 2114, ra 95. Cổng có đọc cache khoảng 541 token mỗi lượt mà không cần sửa code.
+- **Mốc mới:** `tests/fixtures/chat/baseline.json` = chat.v2, 51/51 chắc (lấy từ lần chạy này, không chạy lại).

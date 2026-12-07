@@ -46,7 +46,7 @@
     "id": "tick-today",
     "group": "read",
     "message": "tôi xong việc 1 hôm nay rồi",
-    "expect": { "kind": "reply", "reply": { "match": ["nút|tin sáng|tin tối"] } }
+    "expect": { "kind": "reply", "reply": { "match": ["nút|bấm|tin sáng|tin tối|tin chốt ngày"] } }
   },
 
   {
